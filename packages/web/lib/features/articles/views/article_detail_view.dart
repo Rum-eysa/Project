@@ -146,12 +146,23 @@ class _ArticleDetailViewState extends State<ArticleDetailView> {
 
                   // Premium paywall — US-023
                   if (article.isMemberOnly) ...[
-                    _PaywallBanner(preview: _mockBody().substring(0, 200)),
+                    _PaywallBanner(
+                      preview: article.content.isNotEmpty
+                          ? article.content.substring(
+                              0,
+                              article.content.length > 200
+                                  ? 200
+                                  : article.content.length,
+                            )
+                          : _mockBody().substring(0, 200),
+                    ),
                     const SizedBox(height: 32),
                   ] else ...[
                     // Makale gövdesi
                     Text(
-                      _mockBody(),
+                      article.content.isNotEmpty
+                          ? article.content
+                          : _mockBody(),
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
                     const SizedBox(height: 40),
@@ -408,7 +419,7 @@ class _PaywallBanner extends StatelessWidget {
             end: Alignment.bottomCenter,
             colors: [
               context.appColors.text,
-              context.appColors.text.withOpacity(0),
+              context.appColors.text.withAlpha(0),
             ],
           ).createShader(bounds),
           blendMode: BlendMode.dstIn,

@@ -1,4 +1,5 @@
 import 'package:get/get.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/response_envelope.dart';
@@ -8,6 +9,7 @@ import '../models/user_model.dart' hide TokenResponse;
 class AuthController extends GetxController {
   final _apiClient = ApiClient();
   final _storage = SecureStorageService();
+  final _googleSignIn = GoogleSignIn(scopes: ['email', 'profile']);
 
   final isLoading = false.obs;
   final isPasswordResetLoading = false.obs;
@@ -93,6 +95,52 @@ class AuthController extends GetxController {
       }
     } catch (e) {
       // ErrorInterceptor handle ediyor
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  Future<void> loginWithGoogle() async {
+    try {
+      isLoading.value = true;
+      final account = await _googleSignIn.signIn();
+      if (account == null) return;
+
+      final auth = await account.authentication;
+      final idToken = auth.idToken;
+      if (idToken == null) {
+        Get.snackbar(
+          'Google ile giriş',
+          'Google kimlik doğrulama tokenı alınamıyor.',
+          snackPosition: SnackPosition.BOTTOM,
+        );
+        return;
+      }
+
+      final response = await _apiClient.post(
+        ApiEndpoints.googleLogin,
+        data: {'google_token': idToken},
+      );
+
+      final envelope = ResponseEnvelope<TokenResponse>.fromJson(
+        response.data,
+        (json) => TokenResponse.fromJson(json),
+      );
+
+      if (envelope.success && envelope.data != null) {
+        await _saveTokens(envelope.data!);
+        _apiClient.setAuthToken(envelope.data!.accessToken);
+        await _fetchCurrentUser();
+        Get.offAllNamed('/home');
+      }
+    } catch (e) {
+      if (e is Exception) {
+        Get.snackbar(
+          'Google ile giriş',
+          e.toString(),
+          snackPosition: SnackPosition.BOTTOM,
+        );
+      }
     } finally {
       isLoading.value = false;
     }

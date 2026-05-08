@@ -4,7 +4,6 @@
 // Dosya: features/article/views/comments_sheet.dart
 
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 import '../../../core/widgets/shared_widgets.dart';
 import '../../../core/widgets/app_colors_ext.dart';
 
@@ -146,7 +145,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
                 controller: scrollCtrl,
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 itemCount: _comments.length,
-                separatorBuilder: (_, __) => Divider(
+                separatorBuilder: (_, _) => Divider(
                   height: 1,
                   indent: 20,
                   endIndent: 20,

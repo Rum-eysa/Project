@@ -26,6 +26,7 @@ class Settings(BaseSettings):
 
     # CORS
     ALLOWED_ORIGINS: List[str] = ["http://localhost:3000"]
+    GOOGLE_CLIENT_ID: str | None = None
 
     @field_validator("DATABASE_URL")
     @classmethod

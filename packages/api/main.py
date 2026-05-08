@@ -9,7 +9,7 @@ from app.core.database import engine, Base
 from app.core.exceptions import AppException
 from app.schemas.base import ResponseEnvelope, ErrorDetail
 from app.api.middleware import timing_middleware
-from app.api.v1 import auth, users, articles, comments, notifications, reading_list, search
+from app.api.v1 import auth, users, articles, comments, notifications, reading_list, search, tags
 
 import app.models  # noqa: F401
 
@@ -88,6 +88,8 @@ app.include_router(comments.router,     prefix=f"{settings.API_V1_STR}/articles"
 app.include_router(notifications.router, prefix=f"{settings.API_V1_STR}/notifications", tags=["notifications"])
 app.include_router(reading_list.router,  prefix=f"{settings.API_V1_STR}/reading-list", tags=["reading-list"])
 app.include_router(search.router,        prefix=f"{settings.API_V1_STR}/search", tags=["search"])
+app.include_router(tags.router,           prefix=f"{settings.API_V1_STR}/tags",   tags=["tags"])
+app.include_router(tags.router,           prefix=f"{settings.API_V1_STR}/tags",   tags=["tags"])
 
 
 @app.get("/health", tags=["system"])

@@ -141,10 +141,39 @@ class ErrorInterceptor extends dio.Interceptor {
   }
 
   String _getErrorMessage(dio.DioException error) {
-    if (error.response?.data is Map) {
-      final data = error.response!.data as Map;
-      return data['error']?['message'] ?? 'Bilinmeyen hata';
+    final response = error.response;
+    final data = response?.data;
+
+    if (data is Map<String, dynamic>) {
+      if (data['error'] is Map && data['error']['message'] is String) {
+        return data['error']['message'] as String;
+      }
+      if (data['message'] is String) {
+        return data['message'] as String;
+      }
+      if (data['detail'] is String) {
+        return data['detail'] as String;
+      }
+      if (data['detail'] is List) {
+        return (data['detail'] as List)
+            .map((item) => item.toString())
+            .join('\n');
+      }
+      if (data['detail'] is Map && data['detail']['message'] is String) {
+        return data['detail']['message'] as String;
+      }
+      return 'Sunucudan beklenmeyen bir yanıt alındı.';
     }
+
+    if (data is String && data.isNotEmpty) {
+      return data;
+    }
+
+    if (response?.statusMessage != null &&
+        response?.statusMessage!.isNotEmpty == true) {
+      return response!.statusMessage!;
+    }
+
     return error.message ?? 'Bağlantı hatası';
   }
 }

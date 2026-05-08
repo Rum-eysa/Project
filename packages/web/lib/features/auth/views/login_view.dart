@@ -80,6 +80,20 @@ class LoginView extends GetView<AuthController> {
             const SizedBox(height: 22),
             const AuthDivider(),
             const SizedBox(height: 22),
+            Obx(
+              () => ElevatedButton.icon(
+                icon: const Icon(Icons.language),
+                label: const Text('Google ile giriş'),
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                onPressed: controller.isLoading.value
+                    ? null
+                    : controller.loginWithGoogle,
+              ),
+            ),
+            const SizedBox(height: 22),
             Center(
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,

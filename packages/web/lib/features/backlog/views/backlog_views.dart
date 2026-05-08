@@ -2,74 +2,405 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../home/models/article_model.dart';
 import '../../articles/views/article_detail_view.dart';
+import '../../../core/config/app_config.dart';
+import '../../../core/network/api_client.dart';
+import '../../../core/network/response_envelope.dart';
 import '../../../core/widgets/shared_widgets.dart';
 import '../../../core/widgets/app_colors_ext.dart';
+import '../controllers/reading_list_controller.dart';
 
 const _backlogMaxWidth = 820.0;
 
-class TagArticlesView extends StatelessWidget {
+class TagArticlesView extends StatefulWidget {
   const TagArticlesView({super.key, required this.tag});
 
   final String tag;
 
   @override
-  Widget build(BuildContext context) {
-    final articles = ArticleModel.mockFeed()
-        .where((article) => article.tag?.toLowerCase() == tag.toLowerCase())
-        .toList();
-    final visibleArticles = articles.isEmpty
-        ? ArticleModel.mockFeed()
-        : articles;
+  State<TagArticlesView> createState() => _TagArticlesViewState();
+}
 
+class _TagArticlesViewState extends State<TagArticlesView> {
+  final _apiClient = ApiClient();
+  late final Future<List<ArticleModel>> _futureArticles;
+
+  @override
+  void initState() {
+    super.initState();
+    _futureArticles = _loadArticles();
+  }
+
+  Future<List<ArticleModel>> _loadArticles() async {
+    try {
+      final response = await _apiClient.get(
+        ApiEndpoints.tagArticles(Uri.encodeComponent(widget.tag)),
+      );
+      final envelope = ResponseEnvelope<List<ArticleModel>>.fromJson(
+        response.data,
+        (json) {
+          if (json is List) {
+            return json
+                .map(
+                  (item) => ArticleModel.fromJson(item as Map<String, dynamic>),
+                )
+                .toList();
+          }
+          return <ArticleModel>[];
+        },
+      );
+
+      if (envelope.success && envelope.data != null) {
+        return envelope.data!;
+      }
+    } catch (_) {
+      // Fall back to mock data when backend is unavailable.
+    }
+
+    return ArticleModel.mockFeed()
+        .where(
+          (article) => article.tag?.toLowerCase() == widget.tag.toLowerCase(),
+        )
+        .toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('#$tag')),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: _backlogMaxWidth),
-          child: ListView.separated(
-            itemCount: visibleArticles.length,
-            separatorBuilder: (_, __) => Divider(
-              height: 1,
-              indent: 20,
-              endIndent: 20,
-              color: context.appColors.border,
+      appBar: AppBar(title: Text('#${widget.tag}')),
+      body: FutureBuilder<List<ArticleModel>>(
+        future: _futureArticles,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  'Etiket makaleleri yüklenirken bir hata oluştu. Lütfen tekrar deneyin.',
+                  style: Theme.of(context).textTheme.bodyLarge,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            );
+          }
+
+          final articles = snapshot.data ?? [];
+          if (articles.isEmpty) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  'Bu etiket için henüz makale bulunamadı.',
+                  style: Theme.of(context).textTheme.bodyLarge,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            );
+          }
+
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: _backlogMaxWidth),
+              child: ListView.separated(
+                itemCount: articles.length,
+                separatorBuilder: (_, _) => Divider(
+                  height: 1,
+                  indent: 20,
+                  endIndent: 20,
+                  color: context.appColors.border,
+                ),
+                itemBuilder: (_, index) {
+                  final article = articles[index];
+                  return ArticleCard(
+                    title: article.title,
+                    subtitle: article.subtitle,
+                    authorName: article.authorName,
+                    authorInitials: article.authorInitials,
+                    readingMinutes: article.readingMinutes,
+                    tag: article.tag,
+                    clapCount: article.clapCount,
+                    isClapped: article.isClapped,
+                    isMemberOnly: article.isMemberOnly,
+                    isBookmarked: article.isBookmarked,
+                    onTap: () =>
+                        Get.to(() => ArticleDetailView(article: article)),
+                  );
+                },
+              ),
             ),
-            itemBuilder: (_, index) {
-              final article = visibleArticles[index];
-              return ArticleCard(
-                title: article.title,
-                subtitle: article.subtitle,
-                authorName: article.authorName,
-                authorInitials: article.authorInitials,
-                readingMinutes: article.readingMinutes,
-                tag: article.tag,
-                clapCount: article.clapCount,
-                isClapped: article.isClapped,
-                isMemberOnly: article.isMemberOnly,
-                isBookmarked: article.isBookmarked,
-                onTap: () => Get.to(() => ArticleDetailView(article: article)),
-              );
-            },
-          ),
-        ),
+          );
+        },
       ),
     );
   }
 }
 
-class ArticleRouteView extends StatelessWidget {
+class ReadingListView extends GetView<ReadingListController> {
+  const ReadingListView({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Kaydedilenler')),
+      body: Obx(() {
+        if (controller.isLoading.value) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _backlogMaxWidth),
+            child: controller.articles.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      'Henüz kaydedilmiş bir makale yok. Beğendiğiniz makaleleri kaydedin.',
+                      style: Theme.of(context).textTheme.bodyLarge,
+                      textAlign: TextAlign.center,
+                    ),
+                  )
+                : ListView.separated(
+                    itemCount: controller.articles.length,
+                    separatorBuilder: (_, _) => Divider(
+                      height: 1,
+                      indent: 20,
+                      endIndent: 20,
+                      color: context.appColors.border,
+                    ),
+                    itemBuilder: (_, index) {
+                      final article = controller.articles[index];
+                      return ArticleCard(
+                        title: article.title,
+                        subtitle: article.subtitle,
+                        authorName: article.authorName,
+                        authorInitials: article.authorInitials,
+                        readingMinutes: article.readingMinutes,
+                        tag: article.tag,
+                        clapCount: article.clapCount,
+                        isClapped: article.isClapped,
+                        isMemberOnly: article.isMemberOnly,
+                        isBookmarked: article.isBookmarked,
+                        onTap: () =>
+                            Get.to(() => ArticleDetailView(article: article)),
+                      );
+                    },
+                  ),
+          ),
+        );
+      }),
+    );
+  }
+}
+
+class TagExploreView extends StatefulWidget {
+  const TagExploreView({super.key});
+
+  @override
+  State<TagExploreView> createState() => _TagExploreViewState();
+}
+
+class _TagExploreViewState extends State<TagExploreView> {
+  final _apiClient = ApiClient();
+  late final Future<Map<String, List<String>>> _futureTags;
+
+  @override
+  void initState() {
+    super.initState();
+    _futureTags = _loadTags();
+  }
+
+  Future<Map<String, List<String>>> _loadTags() async {
+    try {
+      final trendingResponse = await _apiClient.get(ApiEndpoints.tagsTrending);
+      final allResponse = await _apiClient.get(ApiEndpoints.tags);
+
+      final trending =
+          (trendingResponse.data['data'] as List?)
+              ?.map((item) => item['name']?.toString() ?? '')
+              .where((tag) => tag.isNotEmpty)
+              .toList() ??
+          [];
+
+      final all =
+          (allResponse.data['data'] as List?)
+              ?.map((item) => item['name']?.toString() ?? '')
+              .where((tag) => tag.isNotEmpty)
+              .toList() ??
+          [];
+
+      return {'trending': trending, 'all': all};
+    } catch (e) {
+      // Fallback to mock data
+      return {
+        'trending': ['Flutter', 'Dart', 'AI', 'Backend', 'Clean Code'],
+        'all': [
+          'Flutter',
+          'Dart',
+          'AI',
+          'Backend',
+          'Clean Code',
+          'GetX',
+          'Supabase',
+          'Tasarım',
+          'Mobil',
+          'Web',
+        ],
+      };
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Etiket Keşfi')),
+      body: FutureBuilder<Map<String, List<String>>>(
+        future: _futureTags,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  'Etiketler yüklenirken bir hata oluştu. Lütfen tekrar deneyin.',
+                  style: Theme.of(context).textTheme.bodyLarge,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            );
+          }
+
+          final trendingTags = snapshot.data?['trending'] ?? [];
+          final allTags = snapshot.data?['all'] ?? [];
+
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 920),
+              child: ListView(
+                padding: const EdgeInsets.all(20),
+                children: [
+                  Text(
+                    'Etiket Keşfi',
+                    style: Theme.of(context).textTheme.headlineLarge,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Trend ve popüler etiketlere göz atın.',
+                    style: Theme.of(context).textTheme.bodyLarge,
+                  ),
+                  const SizedBox(height: 24),
+                  const Text(
+                    'Trend etiketler',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: trendingTags.map((tag) {
+                      return TagChip(
+                        label: tag,
+                        onTap: () =>
+                            Get.toNamed('/tag/${Uri.encodeComponent(tag)}'),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 24),
+                  const Text(
+                    'Tüm etiketler',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: allTags.map((tag) {
+                      return TagChip(
+                        label: tag,
+                        onTap: () =>
+                            Get.toNamed('/tag/${Uri.encodeComponent(tag)}'),
+                      );
+                    }).toList(),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class ArticleRouteView extends StatefulWidget {
   const ArticleRouteView({super.key, required this.articleId});
 
   final String articleId;
 
   @override
-  Widget build(BuildContext context) {
-    final article = ArticleModel.mockFeed().firstWhere(
-      (item) => item.id == articleId,
-      orElse: () => ArticleModel.mockFeed().first,
-    );
+  State<ArticleRouteView> createState() => _ArticleRouteViewState();
+}
 
-    return ArticleDetailView(article: article);
+class _ArticleRouteViewState extends State<ArticleRouteView> {
+  final _apiClient = ApiClient();
+  late final Future<ArticleModel?> _articleFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _articleFuture = _loadArticle();
+  }
+
+  Future<ArticleModel?> _loadArticle() async {
+    try {
+      final response = await _apiClient.get(
+        '${ApiEndpoints.articles}/${widget.articleId}',
+      );
+      final envelope = ResponseEnvelope<ArticleModel>.fromJson(
+        response.data,
+        (json) => ArticleModel.fromJson(json as Map<String, dynamic>),
+      );
+      return envelope.success ? envelope.data : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<ArticleModel?>(
+      future: _articleFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        if (snapshot.hasError || snapshot.data == null) {
+          return Scaffold(
+            appBar: AppBar(title: const Text('Makale yüklenemiyor')),
+            body: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  'Makale yüklenirken bir hata oluştu. Lütfen daha sonra tekrar deneyin.',
+                  style: Theme.of(context).textTheme.bodyLarge,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
+          );
+        }
+
+        return ArticleDetailView(article: snapshot.data!);
+      },
+    );
   }
 }
 
@@ -196,7 +527,7 @@ class FollowersView extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: 720),
           child: ListView.separated(
             itemCount: people.length,
-            separatorBuilder: (_, __) =>
+            separatorBuilder: (_, _) =>
                 Divider(height: 1, color: context.appColors.border),
             itemBuilder: (_, index) {
               final person = people[index];

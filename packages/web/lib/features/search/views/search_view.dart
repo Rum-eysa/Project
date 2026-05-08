@@ -239,7 +239,7 @@ class _ArticleResults extends GetView<sc.SearchController> {
     }
     return ListView.separated(
       itemCount: results.length,
-      separatorBuilder: (_, __) => Divider(
+      separatorBuilder: (_, _) => Divider(
         height: 1,
         indent: 20,
         endIndent: 20,
@@ -273,7 +273,7 @@ class _AuthorResults extends GetView<sc.SearchController> {
     if (results.isEmpty) return const _EmptyResult(message: 'Yazar bulunamadı');
     return ListView.separated(
       itemCount: results.length,
-      separatorBuilder: (_, __) => Divider(
+      separatorBuilder: (_, _) => Divider(
         height: 1,
         indent: 20,
         endIndent: 20,
@@ -326,7 +326,7 @@ class _TagResults extends GetView<sc.SearchController> {
     if (tags.isEmpty) return const _EmptyResult(message: 'Etiket bulunamadı');
     return ListView.separated(
       itemCount: tags.length,
-      separatorBuilder: (_, __) => Divider(
+      separatorBuilder: (_, _) => Divider(
         height: 1,
         indent: 20,
         endIndent: 20,
@@ -365,7 +365,7 @@ class _TagResults extends GetView<sc.SearchController> {
           ),
         ),
         trailing: OutlinedButton(
-          onPressed: () => Get.toNamed('/tag/${tags[i]}'),
+          onPressed: () => Get.toNamed('/tag/${Uri.encodeComponent(tags[i])}'),
           style: OutlinedButton.styleFrom(
             minimumSize: const Size(60, 30),
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -374,7 +374,7 @@ class _TagResults extends GetView<sc.SearchController> {
           ),
           child: const Text('Takip et'),
         ),
-        onTap: () => Get.toNamed('/tag/${tags[i]}'),
+        onTap: () => Get.toNamed('/tag/${Uri.encodeComponent(tags[i])}'),
       ),
     );
   }

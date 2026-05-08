@@ -1,7 +1,7 @@
 import uuid
 import re
 from typing import Optional, List
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 from sqlalchemy import select, func, and_
 from sqlalchemy.orm import selectinload
@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.article import Article, ArticleStatus
 from app.models.tag import Tag
 from app.models.article_tag import ArticleTag
+from app.models.follow import Follow
 from app.schemas.article import ArticleCreate, ArticleUpdate
 from app.core.exceptions import NotFoundException, ForbiddenException
 

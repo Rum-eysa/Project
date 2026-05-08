@@ -53,3 +53,18 @@ async def get_reading_list(
     svc = ReadingListService(db)
     articles = await svc.get_user_list(current_user.id, skip=skip, limit=limit)
     return ok([ArticleListItem.model_validate(a) for a in articles])
+
+
+@router.get(
+    "/{article_id}/check",
+    response_model=ResponseEnvelope[dict],
+    summary="Makale okuma listesinde mi kontrol et",
+)
+async def check_in_reading_list(
+    article_id: str,
+    current_user: CurrentUser,
+    db: DBSession,
+):
+    svc = ReadingListService(db)
+    is_bookmarked = await svc.is_in_list(current_user.id, article_id)
+    return ok({"article_id": article_id, "is_bookmarked": is_bookmarked})

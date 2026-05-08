@@ -14,6 +14,12 @@ class ApiEndpoints {
   static const String me = '/auth/me';
   static const String forgotPassword = '/auth/forgot-password';
   static const String resetPassword = '/auth/reset-password';
+  static const String googleLogin = '/auth/google';
+
+  // Tags
+  static const String tags = '/tags';
+  static const String tagsTrending = '/tags/trending';
+  static String tagArticles(String tagName) => '/tags/$tagName/articles';
 
   // Users
   static const String myProfile = '/users/me';
@@ -22,6 +28,11 @@ class ApiEndpoints {
   // Articles
   static const String articles = '/articles';
   static const String myArticles = '/articles/my';
+
+  // Reading List
+  static const String readingList = '/reading-list';
+  static String readingListArticle(String articleId) =>
+      '/reading-list/$articleId';
 }
 
 class StorageKeys {

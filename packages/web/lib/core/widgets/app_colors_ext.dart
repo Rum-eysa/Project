@@ -9,8 +9,8 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
-class _AppColorSet {
-  const _AppColorSet({required this.isDark});
+class AppColorSet {
+  const AppColorSet({required this.isDark});
   final bool isDark;
 
   Color get bg => isDark ? AppColors.darkBg : AppColors.lightBg;
@@ -28,6 +28,6 @@ class _AppColorSet {
 }
 
 extension AppColorsExt on BuildContext {
-  _AppColorSet get appColors =>
-      _AppColorSet(isDark: Theme.of(this).brightness == Brightness.dark);
+  AppColorSet get appColors =>
+      AppColorSet(isDark: Theme.of(this).brightness == Brightness.dark);
 }

@@ -6,6 +6,7 @@ import 'core/theme/theme_controller.dart';
 import 'features/auth/controllers/auth_controller.dart';
 import 'features/articles/controllers/article_controller.dart';
 import 'features/home/controllers/home_controller.dart';
+import 'features/backlog/controllers/reading_list_controller.dart';
 import 'features/auth/views/login_view.dart';
 import 'features/auth/views/register_view.dart';
 import 'features/auth/views/forgot_password_view.dart';
@@ -23,6 +24,7 @@ Future<void> main() async {
   Get.put(AuthController());
   Get.put(ArticleController());
   Get.put(HomeController());
+  Get.put(ReadingListController());
   runApp(const MyApp());
 }
 
@@ -73,9 +75,12 @@ class MyApp extends StatelessWidget {
           GetPage(name: '/followers', page: () => const FollowersView()),
           GetPage(
             name: '/tag/:tag',
-            page: () =>
-                TagArticlesView(tag: Get.parameters['tag'] ?? 'Flutter'),
+            page: () => TagArticlesView(
+              tag: Uri.decodeComponent(Get.parameters['tag'] ?? 'Flutter'),
+            ),
           ),
+          GetPage(name: '/tags', page: () => const TagExploreView()),
+          GetPage(name: '/reading-list', page: () => const ReadingListView()),
           GetPage(name: '/membership', page: () => const MembershipView()),
         ],
       ),

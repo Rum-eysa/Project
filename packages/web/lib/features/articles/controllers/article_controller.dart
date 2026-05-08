@@ -85,8 +85,10 @@ class ArticleController extends GetxController {
       );
 
       if (envelope.success) {
-        Get.snackbar('Başarılı', 
-          publish ? 'Makale yayınlandı.' : 'Taslak kaydedildi.');
+        Get.snackbar(
+          'Başarılı',
+          publish ? 'Makale yayınlandı.' : 'Taslak kaydedildi.',
+        );
         return true;
       }
     } catch (e) {
@@ -104,10 +106,7 @@ class ArticleController extends GetxController {
         queryParameters: {'count': count},
       );
 
-      final envelope = ResponseEnvelope.fromJson(
-        response.data,
-        null,
-      );
+      final envelope = ResponseEnvelope.fromJson(response.data, null);
 
       if (envelope.success) {
         // Update local article clap count
@@ -146,10 +145,7 @@ class ArticleController extends GetxController {
         '${ApiEndpoints.articles}/authors/$authorId/follow',
       );
 
-      final envelope = ResponseEnvelope.fromJson(
-        response.data,
-        null,
-      );
+      final envelope = ResponseEnvelope.fromJson(response.data, null);
 
       if (envelope.success) {
         Get.snackbar('Başarılı', 'Yazar takip edildi.');
@@ -157,6 +153,86 @@ class ArticleController extends GetxController {
       }
     } catch (e) {
       Get.snackbar('Hata', 'Yazar takip edilemedi.');
+    }
+    return false;
+  }
+
+  Future<bool> addToReadingList(String articleId) async {
+    try {
+      final response = await _apiClient.post(
+        '${ApiEndpoints.readingList}/$articleId',
+      );
+
+      final envelope = ResponseEnvelope.fromJson(response.data, null);
+
+      if (envelope.success) {
+        // Update local article bookmark status
+        final index = articles.indexWhere((a) => a.id == articleId);
+        if (index != -1) {
+          final updated = articles[index];
+          articles[index] = ArticleModel(
+            id: updated.id,
+            title: updated.title,
+            subtitle: updated.subtitle,
+            content: updated.content,
+            coverImageUrl: updated.coverImageUrl,
+            slug: updated.slug,
+            status: updated.status,
+            readingTimeMinutes: updated.readingTimeMinutes,
+            viewCount: updated.viewCount,
+            clapCount: updated.clapCount,
+            author: updated.author,
+            tags: updated.tags,
+            createdAt: updated.createdAt,
+            publishedAt: updated.publishedAt,
+            isBookmarked: true,
+          );
+          articles.refresh();
+        }
+        return true;
+      }
+    } catch (e) {
+      Get.snackbar('Hata', 'Kaydetme işlemi başarısız.');
+    }
+    return false;
+  }
+
+  Future<bool> removeFromReadingList(String articleId) async {
+    try {
+      final response = await _apiClient.delete(
+        '${ApiEndpoints.readingList}/$articleId',
+      );
+
+      final envelope = ResponseEnvelope.fromJson(response.data, null);
+
+      if (envelope.success) {
+        // Update local article bookmark status
+        final index = articles.indexWhere((a) => a.id == articleId);
+        if (index != -1) {
+          final updated = articles[index];
+          articles[index] = ArticleModel(
+            id: updated.id,
+            title: updated.title,
+            subtitle: updated.subtitle,
+            content: updated.content,
+            coverImageUrl: updated.coverImageUrl,
+            slug: updated.slug,
+            status: updated.status,
+            readingTimeMinutes: updated.readingTimeMinutes,
+            viewCount: updated.viewCount,
+            clapCount: updated.clapCount,
+            author: updated.author,
+            tags: updated.tags,
+            createdAt: updated.createdAt,
+            publishedAt: updated.publishedAt,
+            isBookmarked: false,
+          );
+          articles.refresh();
+        }
+        return true;
+      }
+    } catch (e) {
+      Get.snackbar('Hata', 'Kaldırma işlemi başarısız.');
     }
     return false;
   }

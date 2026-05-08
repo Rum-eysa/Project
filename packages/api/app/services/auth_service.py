@@ -1,8 +1,11 @@
 import uuid
 import logging
+import re
+import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
+import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -72,6 +75,90 @@ class AuthService:
             raise UnauthorizedException("Hesabiniz askiya alinmistir.")
 
         return await self._issue_tokens(user)
+
+    # ── US-002: Google OAuth ──────────────────────────────────────────────────
+
+    async def login_with_google(self, google_token: str) -> TokenResponse:
+        """Google ID token ile kimlik dogrulamasi yapar ve token cifti uretir."""
+        try:
+            user_info = await self._validate_google_token(google_token)
+        except Exception as e:
+            logger.error(f"Google token validation error: {str(e)}")
+            raise UnauthorizedException("Gecersiz Google token.")
+
+        email = user_info.get("email")
+        if not email:
+            raise UnauthorizedException("Google hesabinda e-posta bulunmuyor.")
+
+        # Kullanici bul ya da olustur
+        r = await self.db.execute(select(User).where(User.email == email))
+        user = r.scalar_one_or_none()
+
+        if not user:
+            # Yeni kullanici olustur
+            username = email.split("@")[0]
+            # Unique username'e donustur (conflict olabilir)
+            base_username = username
+            counter = 1
+            while True:
+                r = await self.db.execute(
+                    select(User).where(User.username == username)
+                )
+                if not r.scalar_one_or_none():
+                    break
+                username = f"{base_username}{counter}"
+                counter += 1
+
+            user = User(
+                id=str(uuid.uuid4()),
+                email=email,
+                username=username,
+                display_name=user_info.get("name", username),
+                hashed_password="",  # Google hesapi icin sifre yok
+                is_active=True,
+            )
+            self.db.add(user)
+            await self.db.flush()
+            logger.info(f"New user created via Google OAuth: {user.id}")
+        else:
+            # Varolan kullaniciyi guncelle
+            if user_info.get("name") and not user.display_name:
+                user.display_name = user_info["name"]
+            if not user.is_active:
+                user.is_active = True
+            await self.db.flush()
+
+        return await self._issue_tokens(user)
+
+    async def _validate_google_token(self, token: str) -> dict:
+        """Google ID token'ini dogrular ve user info'yu cikartir."""
+        if not settings.GOOGLE_CLIENT_ID:
+            raise UnauthorizedException("Google OAuth sunucu tarafinda yapilandirilmamis.")
+
+        try:
+            async with httpx.AsyncClient() as client:
+                response = await client.get(
+                    "https://www.googleapis.com/oauth2/v1/tokeninfo",
+                    params={"id_token": token},
+                )
+
+            if response.status_code != 200:
+                raise UnauthorizedException("Google token dogrulamasi basarisiz.")
+
+            token_info = response.json()
+
+            # Token'i dogrula
+            if token_info.get("aud") != settings.GOOGLE_CLIENT_ID:
+                raise UnauthorizedException("Token audience'i eslesmediyor.")
+
+            # Boyle bir dogrulama endpoint'i yok, token info'dan al
+            token_info["email"] = token_info.get("email")
+            token_info["name"] = token_info.get("name")
+
+            return token_info
+        except httpx.RequestError as e:
+            logger.error(f"Google API request error: {str(e)}")
+            raise UnauthorizedException("Google dogrulama servisi erisilemedi.")
 
     # ── US-004: Cikis ────────────────────────────────────────────────────────
 

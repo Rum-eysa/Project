@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../core/widgets/app_colors_ext.dart';
 import '../../auth/controllers/auth_controller.dart';
+import '../../articles/controllers/article_controller.dart';
 
 class EditorView extends StatefulWidget {
   const EditorView({super.key});
@@ -15,8 +16,9 @@ class _EditorViewState extends State<EditorView> {
   final subtitleCtrl = TextEditingController();
   final contentCtrl = TextEditingController();
   final tagsCtrl = TextEditingController();
-  bool memberOnly = false;
   final _auth = Get.find<AuthController>();
+  final _articleController = Get.find<ArticleController>();
+  bool memberOnly = false;
 
   @override
   void dispose() {
@@ -27,13 +29,45 @@ class _EditorViewState extends State<EditorView> {
     super.dispose();
   }
 
-  void _saveDraft() {
-    Get.snackbar('Taslak kaydedildi', 'Yazın taslaklara eklendi.');
+  Future<void> _saveDraft() async {
+    final success = await _articleController.createArticle(
+      title: titleCtrl.text.trim(),
+      subtitle: subtitleCtrl.text.trim().isEmpty
+          ? null
+          : subtitleCtrl.text.trim(),
+      content: contentCtrl.text.trim(),
+      tagNames: tagsCtrl.text
+          .split(',')
+          .map((tag) => tag.trim())
+          .where((tag) => tag.isNotEmpty)
+          .toList(),
+      publish: false,
+    );
+
+    if (success) {
+      Get.snackbar('Taslak kaydedildi', 'Yazın taslaklara eklendi.');
+    }
   }
 
-  void _publish() {
-    Get.snackbar('Yayınlandı', 'Yazın okuyucularla buluştu.');
-    Get.offAllNamed('/home');
+  Future<void> _publish() async {
+    final success = await _articleController.createArticle(
+      title: titleCtrl.text.trim(),
+      subtitle: subtitleCtrl.text.trim().isEmpty
+          ? null
+          : subtitleCtrl.text.trim(),
+      content: contentCtrl.text.trim(),
+      tagNames: tagsCtrl.text
+          .split(',')
+          .map((tag) => tag.trim())
+          .where((tag) => tag.isNotEmpty)
+          .toList(),
+      publish: true,
+    );
+
+    if (success) {
+      Get.snackbar('Yayınlandı', 'Yazın okuyucularla buluştu.');
+      Get.offAllNamed('/home');
+    }
   }
 
   @override
@@ -136,7 +170,9 @@ class _EditorViewState extends State<EditorView> {
                   maxLines: null,
                   keyboardType: TextInputType.multiline,
                   style: Theme.of(context).textTheme.bodyMedium,
-                  decoration: const InputDecoration(hintText: 'Yazmaya başla...'),
+                  decoration: const InputDecoration(
+                    hintText: 'Yazmaya başla...',
+                  ),
                 ),
                 const SizedBox(height: 16),
                 TextField(

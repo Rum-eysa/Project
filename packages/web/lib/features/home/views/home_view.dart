@@ -28,6 +28,16 @@ class HomeView extends GetView<HomeController> {
     return DefaultTabController(
       length: FeedTab.values.length,
       child: Scaffold(
+        appBar: PreferredSize(
+          preferredSize: const Size.fromHeight(112),
+          child: SafeArea(
+            bottom: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [_HomeAppBar(innerBoxIsScrolled: false), _TagsBar()],
+            ),
+          ),
+        ),
         body: Obx(() {
           if (controller.isLoading.value) {
             return const _FeedSkeleton();
@@ -36,13 +46,56 @@ class HomeView extends GetView<HomeController> {
           return RefreshIndicator(
             onRefresh: controller.refreshFeed,
             color: Theme.of(context).colorScheme.primary,
-            child: CustomScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              slivers: [
-                _HomeAppBar(innerBoxIsScrolled: false),
-                _TagsBar(),
-                SliverToBoxAdapter(child: _HomeBody()),
-              ],
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isWide = constraints.maxWidth >= 1180;
+                return isWide
+                    ? Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(width: 240, child: _LeftSidebar()),
+                          const SizedBox(width: 20),
+                          Expanded(
+                            child: SingleChildScrollView(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 24,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: const [
+                                  _HeroSection(),
+                                  SizedBox(height: 20),
+                                  _MainFeedColumn(),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 20),
+                          SizedBox(width: 320, child: _RightSidebar()),
+                        ],
+                      )
+                    : SingleChildScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 20,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const _HeroSection(),
+                            const SizedBox(height: 20),
+                            _LeftSidebar(),
+                            const SizedBox(height: 18),
+                            const _MainFeedColumn(),
+                            const SizedBox(height: 18),
+                            _RightSidebar(),
+                          ],
+                        ),
+                      );
+              },
             ),
           );
         }),
@@ -60,11 +113,8 @@ class _HomeAppBar extends GetView<HomeController> {
   @override
   Widget build(BuildContext context) {
     final tabs = ['Senin için', 'Takipler', 'Trend'];
-    return SliverAppBar(
-      floating: true,
-      snap: true,
-      pinned: false,
-      forceElevated: innerBoxIsScrolled,
+    return AppBar(
+      elevation: innerBoxIsScrolled ? 1.5 : 0,
       title: const AppLogo(),
       actions: [
         // Arama — US-012
@@ -168,24 +218,29 @@ class _HomeAppBar extends GetView<HomeController> {
 class _TagsBar extends GetView<HomeController> {
   @override
   Widget build(BuildContext context) {
-    return SliverToBoxAdapter(
-      child: Obx(() {
-        if (controller.trendingTags.isEmpty) return const SizedBox.shrink();
-        return SizedBox(
+    return Obx(() {
+      if (controller.trendingTags.isEmpty) return const SizedBox.shrink();
+      return Container(
+        color: context.appColors.surface,
+        padding: const EdgeInsets.only(top: 12, bottom: 12),
+        child: SizedBox(
           height: 44,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             itemCount: controller.trendingTags.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
             itemBuilder: (context, i) {
               final tag = controller.trendingTags[i];
-              return TagChip(label: tag, onTap: () => Get.toNamed('/tag/$tag'));
+              return TagChip(
+                label: tag,
+                onTap: () => Get.toNamed('/tag/${Uri.encodeComponent(tag)}'),
+              );
             },
           ),
-        );
-      }),
-    );
+        ),
+      );
+    });
   }
 }
 
@@ -199,27 +254,34 @@ class _HomeBody extends GetView<HomeController> {
         final isWide = constraints.maxWidth >= 1180;
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-          child: isWide
-              ? Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(width: 240, child: _LeftSidebar()),
-                    const SizedBox(width: 20),
-                    Expanded(child: _MainFeedColumn()),
-                    const SizedBox(width: 20),
-                    SizedBox(width: 320, child: _RightSidebar()),
-                  ],
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _LeftSidebar(),
-                    const SizedBox(height: 18),
-                    _MainFeedColumn(),
-                    const SizedBox(height: 18),
-                    _RightSidebar(),
-                  ],
-                ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const _HeroSection(),
+              const SizedBox(height: 20),
+              isWide
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(width: 240, child: _LeftSidebar()),
+                        const SizedBox(width: 20),
+                        Expanded(child: _MainFeedColumn()),
+                        const SizedBox(width: 20),
+                        SizedBox(width: 320, child: _RightSidebar()),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _LeftSidebar(),
+                        const SizedBox(height: 18),
+                        _MainFeedColumn(),
+                        const SizedBox(height: 18),
+                        _RightSidebar(),
+                      ],
+                    ),
+            ],
+          ),
         );
       },
     );
@@ -253,6 +315,11 @@ class _LeftSidebar extends GetView<HomeController> {
                 onTap: () => controller.switchTab(FeedTab.trending),
               ),
               _SidebarNavItem(
+                icon: Icons.label_outline,
+                label: 'Etiket Keşfi',
+                onTap: () => Get.toNamed('/tags'),
+              ),
+              _SidebarNavItem(
                 icon: Icons.bookmark_border,
                 label: 'Kaydedilenler',
                 onTap: () => Get.toNamed('/reading-list'),
@@ -272,7 +339,8 @@ class _LeftSidebar extends GetView<HomeController> {
                   .map(
                     (tag) => TagChip(
                       label: tag,
-                      onTap: () => Get.toNamed('/tag/$tag'),
+                      onTap: () =>
+                          Get.toNamed('/tag/${Uri.encodeComponent(tag)}'),
                     ),
                   )
                   .toList(),
@@ -350,7 +418,8 @@ class _RightSidebar extends GetView<HomeController> {
                         .map(
                           (tag) => TagChip(
                             label: tag,
-                            onTap: () => Get.toNamed('/tag/$tag'),
+                            onTap: () =>
+                                Get.toNamed('/tag/${Uri.encodeComponent(tag)}'),
                           ),
                         )
                         .toList(),
@@ -372,6 +441,76 @@ class _MainFeedColumn extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: _feedMaxWidth),
         child: const _FeedList(),
+      ),
+    );
+  }
+}
+
+class _HeroSection extends StatelessWidget {
+  const _HeroSection();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: context.appColors.surface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: context.appColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.lightbulb_outline, size: 28),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Keşfet, oku ve kendi yazını paylaş',
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Text(
+            'Anasayfanda Flutter, AI, backend ve tasarım dünyasından güncel içerikler bulabilirsin. Makaleler, yazarlar ve trend etiketler burada seni bekliyor.',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 18),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              TagChip(
+                label: 'Flutter',
+                onTap: () => Get.toNamed('/tag/Flutter'),
+              ),
+              TagChip(label: 'Dart', onTap: () => Get.toNamed('/tag/Dart')),
+              TagChip(label: 'Yapay Zeka', onTap: () => Get.toNamed('/tag/AI')),
+              TagChip(
+                label: 'Backend',
+                onTap: () => Get.toNamed('/tag/Backend'),
+              ),
+              TagChip(
+                label: 'Tasarım',
+                onTap: () => Get.toNamed('/tag/Tasarım'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton(
+              onPressed: () => Get.toNamed('/tags'),
+              child: const Text('Etiketleri keşfet'),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -544,30 +683,42 @@ class _EmptyFeed extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.article_outlined,
-            size: 48,
-            color: context.appColors.textHint,
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Henüz içerik yok',
-            style: TextStyle(
-              fontSize: 16,
-              color: context.appColors.textSub,
-              fontWeight: FontWeight.w500,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.stream_outlined,
+              size: 56,
+              color: context.appColors.textHint,
             ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Yazar takip etmeye başla ve feed\'ini doldur.',
-            style: TextStyle(fontSize: 13, color: context.appColors.textHint),
-            textAlign: TextAlign.center,
-          ),
-        ],
+            const SizedBox(height: 18),
+            Text(
+              'Feed’inde henüz içerik yok',
+              style: TextStyle(
+                fontSize: 18,
+                color: context.appColors.text,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Yazarları takip et, etiketleri keşfet veya kendi ilk yazını yayınla. İçerik yüklenirse burası hızlıca dolacak.',
+              style: TextStyle(
+                fontSize: 14,
+                color: context.appColors.textSub,
+                height: 1.5,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 18),
+            FilledButton(
+              onPressed: () => Get.toNamed('/tags'),
+              child: const Text('Etiket keşfine git'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -582,13 +733,13 @@ class _FeedSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListView.separated(
       itemCount: 4,
-      separatorBuilder: (_, __) => Center(
+      separatorBuilder: (_, _) => Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: _feedMaxWidth),
           child: const Divider(height: 1),
         ),
       ),
-      itemBuilder: (_, __) => Center(
+      itemBuilder: (_, _) => Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: _feedMaxWidth),
           child: const _SkeletonCard(),

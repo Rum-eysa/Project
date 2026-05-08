@@ -46,6 +46,20 @@ async def login(body: LoginRequest, db: DBSession):
     return ok(tokens)
 
 
+@router.post(
+    "/google",
+    response_model=ResponseEnvelope[TokenResponse],
+    summary="US-002 — Google OAuth ile giris",
+)
+async def login_with_google(db: DBSession, google_token: str = Body(..., embed=True)):
+    """
+    Google tarafindan saglanan id_token ile kullanici olusturur veya giris yaptirir.
+    """
+    svc = AuthService(db)
+    tokens = await svc.login_with_google(google_token)
+    return ok(tokens)
+
+
 # ── US-003: Sifre Sifirlama ────────────────────────────────────────────────────
 
 @router.post(

@@ -8,10 +8,30 @@ class NotificationsView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = [
-      ('AY', 'Ahmet yazını alkışladı', 'Flutter ile Clean Architecture', Icons.back_hand_outlined),
-      ('EK', 'Elif seni takip etmeye başladı', 'Yeni takipçi', Icons.person_add_alt_1_outlined),
-      ('MÖ', 'Mert yorum bıraktı', 'pgvector yazına yorum geldi', Icons.chat_bubble_outline_rounded),
-      ('SA', 'Yeni makale yayında', 'Takip ettiğin yazardan yeni içerik', Icons.article_outlined),
+      (
+        'AY',
+        'Ahmet yazını alkışladı',
+        'Flutter ile Clean Architecture',
+        Icons.back_hand_outlined,
+      ),
+      (
+        'EK',
+        'Elif seni takip etmeye başladı',
+        'Yeni takipçi',
+        Icons.person_add_alt_1_outlined,
+      ),
+      (
+        'MÖ',
+        'Mert yorum bıraktı',
+        'pgvector yazına yorum geldi',
+        Icons.chat_bubble_outline_rounded,
+      ),
+      (
+        'SA',
+        'Yeni makale yayında',
+        'Takip ettiğin yazardan yeni içerik',
+        Icons.article_outlined,
+      ),
     ];
 
     return Scaffold(
@@ -22,7 +42,7 @@ class NotificationsView extends StatelessWidget {
           child: ListView.separated(
             padding: const EdgeInsets.symmetric(vertical: 8),
             itemCount: items.length,
-            separatorBuilder: (_, __) =>
+            separatorBuilder: (_, _) =>
                 Divider(height: 1, color: context.appColors.border),
             itemBuilder: (_, index) {
               final item = items[index];
@@ -42,14 +62,21 @@ class NotificationsView extends StatelessWidget {
                           shape: BoxShape.circle,
                           border: Border.all(color: context.appColors.border),
                         ),
-                        child: Icon(item.$4, size: 11, color: context.appColors.textSub),
+                        child: Icon(
+                          item.$4,
+                          size: 11,
+                          color: context.appColors.textSub,
+                        ),
                       ),
                     ),
                   ],
                 ),
                 title: Text(item.$2),
                 subtitle: Text('${item.$3} · 2 saat önce'),
-                trailing: Icon(Icons.chevron_right, color: context.appColors.textHint),
+                trailing: Icon(
+                  Icons.chevron_right,
+                  color: context.appColors.textHint,
+                ),
                 onTap: () {},
               );
             },

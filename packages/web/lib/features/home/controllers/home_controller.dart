@@ -12,6 +12,7 @@ import 'package:get/get.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/response_envelope.dart';
+import '../../articles/controllers/article_controller.dart';
 import '../models/article_model.dart';
 
 enum FeedTab { forYou, following, trending }
@@ -78,15 +79,43 @@ class HomeController extends GetxController {
       followingFeed.assignAll(ArticleModel.mockFeed().take(3).toList());
     }
 
-    trendingTags.assignAll([
-      'Flutter',
-      'Dart',
-      'AI',
-      'Backend',
-      'Clean Code',
-      'GetX',
-      'Supabase',
-    ]);
+    try {
+      final tagResponse = await _apiClient.get(ApiEndpoints.tagsTrending);
+      final tagEnvelope = ResponseEnvelope<List<dynamic>>.fromJson(
+        tagResponse.data,
+        (json) => json is List ? json : [],
+      );
+
+      if (tagEnvelope.success && tagEnvelope.data != null) {
+        trendingTags.assignAll(
+          tagEnvelope.data!
+              .whereType<Map<String, dynamic>>()
+              .map((item) => item['name']?.toString() ?? '')
+              .where((tag) => tag.isNotEmpty)
+              .toList(),
+        );
+      } else {
+        trendingTags.assignAll([
+          'Flutter',
+          'Dart',
+          'AI',
+          'Backend',
+          'Clean Code',
+          'GetX',
+          'Supabase',
+        ]);
+      }
+    } catch (_) {
+      trendingTags.assignAll([
+        'Flutter',
+        'Dart',
+        'AI',
+        'Backend',
+        'Clean Code',
+        'GetX',
+        'Supabase',
+      ]);
+    }
 
     isLoading.value = false;
   }
@@ -105,16 +134,37 @@ class HomeController extends GetxController {
 
   void switchTab(FeedTab tab) => currentTab.value = tab;
 
-  void toggleBookmark(String articleId) {
+  Future<void> toggleBookmark(String articleId) async {
+    final articleController = Get.find<ArticleController>();
+    final isCurrentlyBookmarked =
+        currentFeed.firstWhereOrNull((a) => a.id == articleId)?.isBookmarked ??
+        false;
+
     void toggle(RxList<ArticleModel> list) {
       final idx = list.indexWhere((a) => a.id == articleId);
       if (idx == -1) return;
       list[idx] = list[idx].copyWith(isBookmarked: !list[idx].isBookmarked);
     }
 
+    // Optimistic update
     toggle(forYouFeed);
     toggle(trendingFeed);
     toggle(followingFeed);
+
+    // API call
+    bool success;
+    if (isCurrentlyBookmarked) {
+      success = await articleController.removeFromReadingList(articleId);
+    } else {
+      success = await articleController.addToReadingList(articleId);
+    }
+
+    if (!success) {
+      // Revert on failure
+      toggle(forYouFeed);
+      toggle(trendingFeed);
+      toggle(followingFeed);
+    }
   }
 
   void toggleClap(String articleId) {

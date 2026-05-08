@@ -1,6 +1,6 @@
 # projem
 
-Solo gelistirici monorepo — FastAPI + Firestore + Flutter/GetX
+Solo gelistirici monorepo — FastAPI + PostgreSQL + Flutter/GetX
 
 ## Mimari
 
@@ -8,10 +8,10 @@ Solo gelistirici monorepo — FastAPI + Firestore + Flutter/GetX
 projem/
 ├── backend/
 │   ├── app/
-│   │   ├── core/         Config, Firebase/Firestore init, Exceptions
-│   │   ├── api/          Router, Middleware, Depends (Firestore inject)
+│   │   ├── core/         Config, Database, Exceptions
+│   │   ├── api/          Router, Middleware, Depends
 │   │   ├── schemas/      Pydantic v2 — Flutter model mirror
-│   │   └── services/     Firestore CRUD + AI/Video plug-in ABC
+│   │   └── services/     Business logic, Auth, Articles, Tags
 │   ├── scripts/          Gelistirici kısayolları
 │   ├── Dockerfile
 │   ├── docker-compose.yml        (gelistirme)
@@ -25,21 +25,16 @@ projem/
 
 ## Hizli Baslangic
 
-### 1. Firebase service-account.json'u al
-Firebase Console > Proje Ayarları > Hizmet Hesaplari > Yeni Anahtar Olustur > JSON
-
-Dosyayi buraya koy: \ackend/service-account.json\
-
-### 2. .env'i duzenle
+### 1. .env dosyasını düzenle
 \\\
-backend/.env icindeki FIREBASE_PROJECT_ID'yi guncelle
+backend/.env içindeki veritabanı ve Google istemci ayarlarını güncelleyin.
 \\\
 
-### 3. Docker ile baslat (onerilir)
+### 2. Docker ile başlat (onerilir)
 \\\powershell
 cd backend
 .\scripts\docker-dev.ps1
-\\\
+\\\ 
 
 ### 4. API dokumantasyonu
 http://localhost:8000/docs
@@ -59,17 +54,16 @@ flutter pub get && flutter run
 | \.\scripts\docker-stop.ps1\ | Container'i durdur |
 | \.\scripts\docker-logs.ps1\ | Canli log takibi |
 
-## Firestore Koleksiyonlari
-
-| Koleksiyon | Aciklama |
-|-----------|---------|
-| \users\ | Kullanici profilleri (dokuman ID = firebase_uid) |
-
 ## Ortam Degiskenleri (backend/.env)
 
 | Degisken | Aciklama |
 |---------|---------|
-| \FIREBASE_PROJECT_ID\ | Firebase proje ID |
-| \FIREBASE_CREDENTIALS_PATH\ | service-account.json yolu |
-| \FIRESTORE_USERS_COLLECTION\ | Kullanici koleksiyon adi |
 | \DEBUG\ | True = Swagger UI aktif |
+| \API_V1_STR\ | API sürüm yolu |
+| \ALLOWED_ORIGINS\ | CORS izin verilen adresler |
+| \ACCESS_TOKEN_EXPIRE_MINUTES\ | JWT erişim süresi |
+| \GOOGLE_CLIENT_ID\ | Google OAuth istemci kimliği |
+| \DATABASE_URL\ | PostgreSQL bağlantı dizesi |
+| \JWT_SECRET_KEY\ | JWT gizli anahtarı |
+| \JWT_ALGORITHM\ | JWT algoritması |
+| \REFRESH_TOKEN_EXPIRE_DAYS\ | Yenileme token süresi |

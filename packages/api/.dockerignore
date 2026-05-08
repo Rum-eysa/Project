@@ -12,8 +12,7 @@ __pycache__/
 *.env.*
 !.env.example
 
-# Guvenlik — firebase credentials image'a girmemeli
-service-account.json
+# Guvenlik — local yapılandırma dosyaları
 *.json
 
 # Git

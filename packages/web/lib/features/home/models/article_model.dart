@@ -19,6 +19,7 @@ class ArticleModel {
     this.isBookmarked = false,
     this.coverImageUrl,
     this.authorImageUrl,
+    this.content = '',
     this.publishedAt,
   });
 
@@ -36,6 +37,7 @@ class ArticleModel {
   final bool isBookmarked;
   final String? coverImageUrl;
   final String? authorImageUrl;
+  final String content;
   final DateTime? publishedAt;
 
   ArticleModel copyWith({
@@ -45,6 +47,7 @@ class ArticleModel {
     bool? isMemberOnly,
     String? coverImageUrl,
     String? authorImageUrl,
+    String? content,
     DateTime? publishedAt,
   }) => ArticleModel(
     id: id,
@@ -61,6 +64,7 @@ class ArticleModel {
     isBookmarked: isBookmarked ?? this.isBookmarked,
     coverImageUrl: coverImageUrl ?? this.coverImageUrl,
     authorImageUrl: authorImageUrl ?? this.authorImageUrl,
+    content: content ?? this.content,
     publishedAt: publishedAt ?? this.publishedAt,
   );
 
@@ -96,6 +100,7 @@ class ArticleModel {
       isBookmarked: json['is_bookmarked'] == true,
       coverImageUrl: json['cover_image_url'] ?? json['coverUrl'],
       authorImageUrl: author?['photo_url'],
+      content: json['content'] ?? '',
       publishedAt: json['published_at'] != null
           ? DateTime.tryParse(json['published_at'].toString())
           : null,
@@ -131,6 +136,7 @@ class ArticleModel {
       tag: 'Dart',
       clapCount: 89,
       isMemberOnly: true,
+      isBookmarked: true,
       coverImageUrl: 'https://picsum.photos/seed/dart2/320/220',
       authorImageUrl: 'https://i.pravatar.cc/150?img=35',
       publishedAt: DateTime.now().subtract(const Duration(hours: 8)),
@@ -175,6 +181,7 @@ class ArticleModel {
       tag: 'Flutter',
       clapCount: 311,
       isMemberOnly: true,
+      isBookmarked: true,
       coverImageUrl: 'https://picsum.photos/seed/flutter5/320/220',
       authorImageUrl: 'https://i.pravatar.cc/150?img=63',
       publishedAt: DateTime.now().subtract(const Duration(days: 3)),
