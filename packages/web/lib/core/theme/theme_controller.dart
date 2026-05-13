@@ -2,10 +2,6 @@
 // THEME CONTROLLER
 // ============================================================================
 // Dosya: core/theme/theme_controller.dart
-//
-// Kullanım:
-//   Get.find<ThemeController>().toggleTheme();
-//   ThemeController.to.isDark
 // ============================================================================
 
 import 'package:flutter/material.dart';
@@ -19,7 +15,7 @@ class ThemeController extends GetxController {
   final _box = GetStorage();
   static const _key = 'isDark';
 
-  final _isDark = true.obs; // varsayılan: dark
+  final _isDark = true.obs;
 
   bool get isDark => _isDark.value;
   ThemeData get current => isDark ? AppTheme.dark() : AppTheme.light();
@@ -29,20 +25,23 @@ class ThemeController extends GetxController {
   void onInit() {
     super.onInit();
     _isDark.value = _box.read<bool>(_key) ?? true;
+
+    // ✅ ever() eklendi — _isDark her değiştiğinde tema otomatik güncellenir.
+    // Bu olmadan toggleTheme() çağrılsa bile GetMaterialApp habersiz kalıyordu.
+    ever(_isDark, (_) {
+      _box.write(_key, _isDark.value);
+      Get.changeTheme(current);
+      Get.changeThemeMode(mode);
+    });
+
+    // İlk açılışta temayı uygula
     _applyTheme();
   }
 
-  void toggleTheme() {
-    _isDark.value = !_isDark.value;
-    _box.write(_key, _isDark.value);
-    _applyTheme();
-  }
+  void toggleTheme() => _isDark.value = !_isDark.value;
+  // ever() zaten _applyTheme işini yapıyor, ayrıca çağırmaya gerek yok
 
-  void setDark(bool value) {
-    _isDark.value = value;
-    _box.write(_key, value);
-    _applyTheme();
-  }
+  void setDark(bool value) => _isDark.value = value;
 
   void _applyTheme() {
     Get.changeTheme(current);

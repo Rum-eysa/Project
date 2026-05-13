@@ -1,31 +1,28 @@
-from typing import Annotated
-from fastapi import Depends
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.core.database import get_db_session
-from app.core.exceptions import UnauthorizedException
-from app.services.auth_service import AuthService
+from fastapi import Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordBearer
+from sqlalchemy.orm import Session
+from app.core.database import get_db
+from app.core.security import decode_token
 from app.models.user import User
 
-_bearer_scheme = HTTPBearer(auto_error=False)
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 
-DBSession = Annotated[AsyncSession, Depends(get_db_session)]
-
-
-async def get_current_user(
-    credentials: Annotated[
-        HTTPAuthorizationCredentials | None,
-        Depends(_bearer_scheme)
-    ] = None,
-    db: DBSession = None,
+def get_current_user(
+    token: str = Depends(oauth2_scheme),
+    db: Session = Depends(get_db),
 ) -> User:
-    """Access token dogrular, User ORM nesnesi doner."""
-    if not credentials or not credentials.credentials:
-        raise UnauthorizedException("Authorization header eksik.")
+    payload = decode_token(token)
+    if payload is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Geçersiz veya süresi dolmuş token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    user_id: str = payload.get("sub")
+    if user_id is None:
+        raise HTTPException(status_code=401, detail="Token'da kullanıcı bilgisi yok")
 
-    svc = AuthService(db)
-    return await svc.get_current_user_from_token(credentials.credentials)
-
-
-CurrentUser = Annotated[User, Depends(get_current_user)]
+    user = db.query(User).filter(User.id == user_id).first()
+    if user is None:
+        raise HTTPException(status_code=404, detail="Kullanıcı bulunamadı")
+    return user

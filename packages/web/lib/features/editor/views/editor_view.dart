@@ -112,7 +112,6 @@ class _EditorViewState extends State<EditorView> {
             IconButton(
               icon: const Icon(Icons.save_outlined),
               onPressed: _saveDraft,
-              tooltip: 'Taslak kaydet',
             ),
             Padding(
               padding: const EdgeInsets.only(right: 12),
@@ -210,9 +209,6 @@ class _ToolButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
-      message: label,
-      child: IconButton.outlined(icon: Icon(icon, size: 18), onPressed: () {}),
-    );
+    return IconButton.outlined(icon: Icon(icon, size: 18), onPressed: () {});
   }
 }

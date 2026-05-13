@@ -2,6 +2,11 @@
 // SEARCH CONTROLLER — US-012
 // ============================================================================
 // Dosya: features/search/controllers/search_controller.dart
+//
+// Değişiklikler:
+//  • debounce 300ms → 500ms (API optimizasyonu)
+//  • _performSearch guard: query değişmişse iptal et
+// ============================================================================
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -18,7 +23,7 @@ class SearchController extends GetxController {
   final authorResults = <Map<String, String>>[].obs;
   final tagResults = <String>[].obs;
 
-  final trendingTags = [
+  final trendingTags = const [
     'Flutter',
     'Dart',
     'AI',
@@ -35,11 +40,11 @@ class SearchController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    // Debounce 300ms — US-012 kabul kriteri
+    // 500ms debounce — kullanıcı yazmayı bırakana kadar API çağrısı yapma
     _debounce = debounce(
       query,
       (_) => _performSearch(),
-      time: const Duration(milliseconds: 300),
+      time: const Duration(milliseconds: 500),
     );
   }
 
@@ -50,9 +55,9 @@ class SearchController extends GetxController {
     super.onClose();
   }
 
-  void onSearchChanged(String value) {
-    query.value = value;
-  }
+  // ── Public API ────────────────────────────────────────────────────────────
+
+  void onSearchChanged(String value) => query.value = value;
 
   void setSearchTerm(String value) {
     textCtrl.value = TextEditingValue(
@@ -70,38 +75,47 @@ class SearchController extends GetxController {
     tagResults.clear();
   }
 
+  // ── Private ───────────────────────────────────────────────────────────────
+
   Future<void> _performSearch() async {
-    if (query.value.isEmpty) return;
+    final q = query.value.trim();
+    if (q.isEmpty) return;
+
     isSearching.value = true;
+
+    // Simüle edilmiş ağ gecikmesi — gerçek API çağrısıyla değiştir
     await Future.delayed(const Duration(milliseconds: 400));
 
-    final q = query.value.toLowerCase();
+    // Guard: kullanıcı bu sürede farklı bir şey yazdıysa iptal et
+    if (q != query.value.trim()) {
+      isSearching.value = false;
+      return;
+    }
 
-    // Makale sonuçları
+    final lower = q.toLowerCase();
+
     articleResults.assignAll(
       ArticleModel.mockFeed()
           .where(
             (a) =>
-                a.title.toLowerCase().contains(q) ||
-                a.subtitle.toLowerCase().contains(q) ||
-                (a.tag?.toLowerCase().contains(q) ?? false),
+                a.title.toLowerCase().contains(lower) ||
+                (a.subtitle?.toLowerCase().contains(lower) ?? false) ||
+                (a.tag?.toLowerCase().contains(lower) ?? false),
           )
           .toList(),
     );
 
-    // Yazar sonuçları (mock)
-    final authors = [
+    const authors = [
       {'id': 'a1', 'initials': 'AY', 'name': 'Ahmet Yılmaz', 'articles': '24'},
       {'id': 'a2', 'initials': 'EK', 'name': 'Elif Kaya', 'articles': '18'},
       {'id': 'a3', 'initials': 'MÖ', 'name': 'Mert Öztürk', 'articles': '31'},
     ];
     authorResults.assignAll(
-      authors.where((a) => a['name']!.toLowerCase().contains(q)).toList(),
+      authors.where((a) => a['name']!.toLowerCase().contains(lower)).toList(),
     );
 
-    // Etiket sonuçları
     tagResults.assignAll(
-      trendingTags.where((t) => t.toLowerCase().contains(q)).toList(),
+      trendingTags.where((t) => t.toLowerCase().contains(lower)).toList(),
     );
 
     isSearching.value = false;

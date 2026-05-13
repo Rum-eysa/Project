@@ -65,13 +65,11 @@ class _ProfileBody extends StatelessWidget {
                         size: 20,
                       ),
                       onPressed: tc.toggleTheme,
-                      tooltip: 'Temayı değiştir',
                     );
                   }),
                   IconButton(
                     icon: const Icon(Icons.edit_outlined, size: 20),
                     onPressed: () => Get.toNamed('/profile/edit'),
-                    tooltip: 'Profili düzenle',
                   ),
                   PopupMenuButton<String>(
                     icon: const Icon(Icons.more_vert, size: 20),

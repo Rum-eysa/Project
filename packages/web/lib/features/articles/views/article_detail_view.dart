@@ -125,7 +125,7 @@ class _ArticleDetailViewState extends State<ArticleDetailView> {
 
                   // Subtitle
                   Text(
-                    article.subtitle,
+                    article.subtitle ?? '',
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       fontSize: 16,
                       height: 1.6,
@@ -135,9 +135,12 @@ class _ArticleDetailViewState extends State<ArticleDetailView> {
 
                   // Yazar satırı — US-016
                   _AuthorRow(
-                    initials: article.authorInitials,
-                    name: article.authorName,
-                    minutes: article.readingMinutes,
+                    initials:
+                        (article.author.displayName ?? article.author.username)
+                            .substring(0, 1)
+                            .toUpperCase(),
+                    name: article.author.displayName ?? article.author.username,
+                    minutes: article.readingTimeMinutes,
                     isFollowing: _isFollowing,
                     onFollow: _toggleFollow,
                   ),
@@ -168,7 +171,8 @@ class _ArticleDetailViewState extends State<ArticleDetailView> {
                     const SizedBox(height: 40),
 
                     // Etiket
-                    if (article.tag != null) TagChip(label: article.tag!),
+                    if (article.primaryTag != null)
+                      TagChip(label: article.primaryTag!.name),
 
                     const SizedBox(height: 32),
                     const Divider(height: 1),
@@ -481,7 +485,7 @@ class _PaywallBanner extends StatelessWidget {
 class _RelatedSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final related = ArticleModel.mockFeed().take(3).toList();
+    final related = ArticleModelMock.mockFeed().take(3).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -489,8 +493,8 @@ class _RelatedSection extends StatelessWidget {
         ...related.map(
           (a) => MiniArticleCard(
             title: a.title,
-            readingMinutes: a.readingMinutes,
-            tag: a.tag,
+            readingMinutes: a.readingTimeMinutes,
+            tag: a.primaryTag?.name,
             clapCount: a.clapCount,
             isMemberOnly: a.isMemberOnly,
             onTap: () => Get.to(

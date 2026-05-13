@@ -31,7 +31,20 @@ class HomeController extends GetxController {
   final followingFeed = <ArticleModel>[].obs;
   final trendingFeed = <ArticleModel>[].obs;
 
-  final trendingTags = <String>[].obs;
+  /// Trending etiketler — slug + name birlikte tutulur,
+  /// UI'da name gösterilir, navigasyonda slug kullanılır.
+  final trendingTags = <TagModel>[].obs;
+
+  // Mock fallback tag listesi
+  static const _fallbackTags = [
+    {'id': 'f1', 'name': 'Flutter', 'slug': 'flutter'},
+    {'id': 'f2', 'name': 'Dart', 'slug': 'dart'},
+    {'id': 'f3', 'name': 'Yapay Zeka', 'slug': 'yapay-zeka'},
+    {'id': 'f4', 'name': 'Backend', 'slug': 'backend'},
+    {'id': 'f5', 'name': 'Clean Code', 'slug': 'clean-code'},
+    {'id': 'f6', 'name': 'GetX', 'slug': 'getx'},
+    {'id': 'f7', 'name': 'Supabase', 'slug': 'supabase'},
+  ];
 
   // ── Lifecycle ─────────────────────────────────────────────────────────────
   @override
@@ -45,6 +58,7 @@ class HomeController extends GetxController {
   Future<void> fetchFeed() async {
     isLoading.value = true;
 
+    // 1) Makaleler
     try {
       final response = await _apiClient.get(ApiEndpoints.articles);
       final envelope = ResponseEnvelope<List<ArticleModel>>.fromJson(
@@ -67,8 +81,9 @@ class HomeController extends GetxController {
         trendingFeed.assignAll(
           articles.toList()..sort((a, b) => b.clapCount.compareTo(a.clapCount)),
         );
+        // "Following" feed: birincil etiketi olan makaleler
         followingFeed.assignAll(
-          articles.where((a) => a.tag != null).take(3).toList(),
+          articles.where((a) => a.primaryTag != null).take(3).toList(),
         );
       } else {
         throw Exception('Arka uçtan veri alınamadı');
@@ -79,6 +94,7 @@ class HomeController extends GetxController {
       followingFeed.assignAll(ArticleModel.mockFeed().take(3).toList());
     }
 
+    // 2) Trend etiketler — GET /tags/trending
     try {
       final tagResponse = await _apiClient.get(ApiEndpoints.tagsTrending);
       final tagEnvelope = ResponseEnvelope<List<dynamic>>.fromJson(
@@ -87,37 +103,31 @@ class HomeController extends GetxController {
       );
 
       if (tagEnvelope.success && tagEnvelope.data != null) {
-        trendingTags.assignAll(
-          tagEnvelope.data!
-              .whereType<Map<String, dynamic>>()
-              .map((item) => item['name']?.toString() ?? '')
-              .where((tag) => tag.isNotEmpty)
-              .toList(),
-        );
+        final parsed = tagEnvelope.data!
+            .whereType<Map<String, dynamic>>()
+            .map((item) => TagModel.fromJson(item))
+            .where((tag) => tag.slug.isNotEmpty)
+            .toList();
+
+        if (parsed.isNotEmpty) {
+          trendingTags.assignAll(parsed);
+        } else {
+          _useFallbackTags();
+        }
       } else {
-        trendingTags.assignAll([
-          'Flutter',
-          'Dart',
-          'AI',
-          'Backend',
-          'Clean Code',
-          'GetX',
-          'Supabase',
-        ]);
+        _useFallbackTags();
       }
     } catch (_) {
-      trendingTags.assignAll([
-        'Flutter',
-        'Dart',
-        'AI',
-        'Backend',
-        'Clean Code',
-        'GetX',
-        'Supabase',
-      ]);
+      _useFallbackTags();
     }
 
     isLoading.value = false;
+  }
+
+  void _useFallbackTags() {
+    trendingTags.assignAll(
+      _fallbackTags.map((t) => TagModel.fromJson(t)).toList(),
+    );
   }
 
   Future<void> refreshFeed() => fetchFeed();
@@ -133,6 +143,11 @@ class HomeController extends GetxController {
   // ── Actions ───────────────────────────────────────────────────────────────
 
   void switchTab(FeedTab tab) => currentTab.value = tab;
+
+  /// Tag chip'e tıklandığında — slug ile navigasyon yapılır, display name değil.
+  void onTagTapped(TagModel tag) {
+    Get.toNamed('/tags/${tag.slug}', arguments: tag);
+  }
 
   Future<void> toggleBookmark(String articleId) async {
     final articleController = Get.find<ArticleController>();
@@ -152,7 +167,7 @@ class HomeController extends GetxController {
     toggle(followingFeed);
 
     // API call
-    bool success;
+    final bool success;
     if (isCurrentlyBookmarked) {
       success = await articleController.removeFromReadingList(articleId);
     } else {
@@ -185,7 +200,7 @@ class HomeController extends GetxController {
     toggle(followingFeed);
   }
 
-  List<ArticleModel> get currentFeed {
+  RxList<ArticleModel> get currentFeed {
     switch (currentTab.value) {
       case FeedTab.forYou:
         return forYouFeed;

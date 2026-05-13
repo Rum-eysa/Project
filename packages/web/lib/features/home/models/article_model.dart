@@ -2,192 +2,295 @@
 // ARTICLE MODEL
 // ============================================================================
 // Dosya: features/home/models/article_model.dart
+// ============================================================================
+
+import '../../tags/models/tag_model.dart';
+export '../../tags/models/tag_model.dart';
+
+enum ArticleStatus { draft, published, archived }
 
 class ArticleModel {
-  const ArticleModel({
-    required this.id,
-    required this.title,
-    required this.subtitle,
-    required this.authorId,
-    required this.authorName,
-    required this.authorInitials,
-    required this.readingMinutes,
-    this.tag,
-    this.clapCount = 0,
-    this.isClapped = false,
-    this.isMemberOnly = false,
-    this.isBookmarked = false,
-    this.coverImageUrl,
-    this.authorImageUrl,
-    this.content = '',
-    this.publishedAt,
-  });
-
   final String id;
   final String title;
-  final String subtitle;
-  final String authorId;
-  final String authorName;
-  final String authorInitials;
-  final int readingMinutes;
-  final String? tag;
+  final String? subtitle;
+  final String content;
+  final String? coverImageUrl;
+  final String? slug;
+  final ArticleStatus status;
+  final int readingTimeMinutes;
+  final int viewCount;
   final int clapCount;
+  final UserPreviewModel author;
+  final List<TagModel> tags;
+  final DateTime createdAt;
+  final DateTime? publishedAt;
+  final bool isBookmarked;
   final bool isClapped;
   final bool isMemberOnly;
-  final bool isBookmarked;
-  final String? coverImageUrl;
-  final String? authorImageUrl;
-  final String content;
-  final DateTime? publishedAt;
 
-  ArticleModel copyWith({
-    bool? isBookmarked,
-    int? clapCount,
-    bool? isClapped,
-    bool? isMemberOnly,
-    String? coverImageUrl,
-    String? authorImageUrl,
-    String? content,
-    DateTime? publishedAt,
-  }) => ArticleModel(
-    id: id,
-    title: title,
-    subtitle: subtitle,
-    authorId: authorId,
-    authorName: authorName,
-    authorInitials: authorInitials,
-    readingMinutes: readingMinutes,
-    tag: tag,
-    clapCount: clapCount ?? this.clapCount,
-    isClapped: isClapped ?? this.isClapped,
-    isMemberOnly: isMemberOnly ?? this.isMemberOnly,
-    isBookmarked: isBookmarked ?? this.isBookmarked,
-    coverImageUrl: coverImageUrl ?? this.coverImageUrl,
-    authorImageUrl: authorImageUrl ?? this.authorImageUrl,
-    content: content ?? this.content,
-    publishedAt: publishedAt ?? this.publishedAt,
-  );
+  ArticleModel({
+    required this.id,
+    required this.title,
+    this.subtitle,
+    required this.content,
+    this.coverImageUrl,
+    this.slug,
+    required this.status,
+    required this.readingTimeMinutes,
+    required this.viewCount,
+    required this.clapCount,
+    required this.author,
+    required this.tags,
+    required this.createdAt,
+    this.publishedAt,
+    this.isBookmarked = false,
+    this.isClapped = false,
+    this.isMemberOnly = false,
+  });
+
+  TagModel? get primaryTag => tags.isNotEmpty ? tags.first : null;
+
+  String get authorName => author.displayName ?? author.username;
+  String get authorInitials =>
+      (author.displayName ?? author.username).substring(0, 1).toUpperCase();
+  String? get authorImageUrl => author.photoUrl;
+  int get readingMinutes => readingTimeMinutes;
+  String? get tag => primaryTag?.name;
+
+  static List<ArticleModel> mockFeed() => ArticleModelMock.mockFeed();
+  static List<ArticleModel> mockTrending() => ArticleModelMock.mockTrending();
 
   factory ArticleModel.fromJson(Map<String, dynamic> json) {
-    final author = json['author'] as Map<String, dynamic>?;
-    final authorName =
-        author?['display_name'] ?? author?['username'] ?? 'Yazar';
-    final authorInitials = authorName
-        .split(' ')
-        .map((part) => part.isNotEmpty ? part[0] : '')
-        .take(2)
-        .join()
-        .toUpperCase();
-
     return ArticleModel(
-      id: json['id']?.toString() ?? '',
+      id: json['id'] ?? '',
       title: json['title'] ?? '',
-      subtitle: json['subtitle'] ?? '',
-      authorId: author?['id']?.toString() ?? '',
-      authorName: authorName,
-      authorInitials: authorInitials.isNotEmpty ? authorInitials : 'Y',
-      readingMinutes: json['reading_time_minutes'] is int
-          ? json['reading_time_minutes']
-          : int.tryParse(json['reading_time_minutes']?.toString() ?? '') ?? 1,
-      tag: (json['tags'] is List && (json['tags'] as List).isNotEmpty)
-          ? (json['tags'] as List).first['name']?.toString()
-          : null,
-      clapCount: json['clap_count'] is int
-          ? json['clap_count']
-          : int.tryParse(json['clap_count']?.toString() ?? '') ?? 0,
-      isMemberOnly:
-          json['is_member_only'] == true || json['status'] == 'member',
-      isBookmarked: json['is_bookmarked'] == true,
-      coverImageUrl: json['cover_image_url'] ?? json['coverUrl'],
-      authorImageUrl: author?['photo_url'],
+      subtitle: json['subtitle'],
       content: json['content'] ?? '',
+      coverImageUrl: json['cover_image_url'],
+      slug: json['slug'],
+      status: _parseStatus(json['status']),
+      readingTimeMinutes: json['reading_time_minutes'] ?? 1,
+      viewCount: json['view_count'] ?? 0,
+      clapCount: json['clap_count'] ?? 0,
+      author: UserPreviewModel.fromJson(json['author'] ?? {}),
+      tags:
+          (json['tags'] as List?)?.map((t) => TagModel.fromJson(t)).toList() ??
+          [],
+      createdAt: DateTime.parse(
+        json['created_at'] ?? DateTime.now().toIso8601String(),
+      ),
       publishedAt: json['published_at'] != null
-          ? DateTime.tryParse(json['published_at'].toString())
+          ? DateTime.parse(json['published_at'])
           : null,
+      isBookmarked: json['is_bookmarked'] ?? false,
+      isClapped: json['is_clapped'] ?? false,
+      isMemberOnly: json['is_member_only'] ?? false,
     );
   }
 
-  // Mock data factory
+  static ArticleStatus _parseStatus(String? status) {
+    switch (status) {
+      case 'published':
+        return ArticleStatus.published;
+      case 'archived':
+        return ArticleStatus.archived;
+      default:
+        return ArticleStatus.draft;
+    }
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'title': title,
+    'subtitle': subtitle,
+    'content': content,
+    'cover_image_url': coverImageUrl,
+    'slug': slug,
+    'status': status.toString().split('.').last,
+    'reading_time_minutes': readingTimeMinutes,
+    'view_count': viewCount,
+    'clap_count': clapCount,
+    'author': author.toJson(),
+    'tags': tags.map((t) => t.toJson()).toList(),
+    'created_at': createdAt.toIso8601String(),
+    'published_at': publishedAt?.toIso8601String(),
+    'is_bookmarked': isBookmarked,
+    'is_clapped': isClapped,
+    'is_member_only': isMemberOnly,
+  };
+
+  ArticleModel copyWith({
+    String? id,
+    String? title,
+    String? subtitle,
+    String? content,
+    String? coverImageUrl,
+    String? slug,
+    ArticleStatus? status,
+    int? readingTimeMinutes,
+    int? viewCount,
+    int? clapCount,
+    UserPreviewModel? author,
+    List<TagModel>? tags,
+    DateTime? createdAt,
+    DateTime? publishedAt,
+    bool? isBookmarked,
+    bool? isClapped,
+    bool? isMemberOnly,
+  }) {
+    return ArticleModel(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      subtitle: subtitle ?? this.subtitle,
+      content: content ?? this.content,
+      coverImageUrl: coverImageUrl ?? this.coverImageUrl,
+      slug: slug ?? this.slug,
+      status: status ?? this.status,
+      readingTimeMinutes: readingTimeMinutes ?? this.readingTimeMinutes,
+      viewCount: viewCount ?? this.viewCount,
+      clapCount: clapCount ?? this.clapCount,
+      author: author ?? this.author,
+      tags: tags ?? this.tags,
+      createdAt: createdAt ?? this.createdAt,
+      publishedAt: publishedAt ?? this.publishedAt,
+      isBookmarked: isBookmarked ?? this.isBookmarked,
+      isClapped: isClapped ?? this.isClapped,
+      isMemberOnly: isMemberOnly ?? this.isMemberOnly,
+    );
+  }
+}
+
+class UserPreviewModel {
+  final String id;
+  final String username;
+  final String? displayName;
+  final String? photoUrl;
+
+  UserPreviewModel({
+    required this.id,
+    required this.username,
+    this.displayName,
+    this.photoUrl,
+  });
+
+  factory UserPreviewModel.fromJson(Map<String, dynamic> json) =>
+      UserPreviewModel(
+        id: json['id'] ?? '',
+        username: json['username'] ?? '',
+        displayName: json['display_name'],
+        photoUrl: json['photo_url'],
+      );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'username': username,
+    'display_name': displayName,
+    'photo_url': photoUrl,
+  };
+}
+
+extension ArticleModelMock on ArticleModel {
   static List<ArticleModel> mockFeed() => [
     ArticleModel(
       id: '1',
-      authorId: 'a1',
-      title: 'Flutter ile Clean Architecture: GetX ve Katmanlı Yapı',
+      title: 'Flutter ile Modern Mobil Uygulamalar Geliştirme',
       subtitle:
-          'State yönetimini doğru kurmak projenin geleceğini belirler. Dependency injection, repository pattern ve controller katmanı.',
-      authorName: 'Ahmet Yılmaz',
-      authorInitials: 'AY',
-      readingMinutes: 4,
-      tag: 'Flutter',
-      clapCount: 142,
-      coverImageUrl: 'https://picsum.photos/seed/flutter1/320/220',
-      authorImageUrl: 'https://i.pravatar.cc/150?img=12',
-      publishedAt: DateTime.now().subtract(const Duration(hours: 3)),
+          'Dart programlama dili ve Flutter framework kullanarak native uygulamalar oluşturun',
+      content:
+          'Flutter, Google tarafından geliştirilen açık kaynaklı bir UI toolkit\'idir...',
+      coverImageUrl: 'https://picsum.photos/800/400?random=1',
+      slug: 'flutter-modern-mobile-apps',
+      status: ArticleStatus.published,
+      readingTimeMinutes: 8,
+      viewCount: 1250,
+      clapCount: 45,
+      author: UserPreviewModel(
+        id: 'author1',
+        username: 'flutterdev',
+        displayName: 'Flutter Developer',
+        photoUrl: 'https://picsum.photos/100/100?random=10',
+      ),
+      tags: [
+        TagModel(id: '1', name: 'Flutter', slug: 'flutter', articleCount: 120),
+        TagModel(id: '2', name: 'Dart', slug: 'dart', articleCount: 85),
+      ],
+      createdAt: DateTime.now().subtract(const Duration(days: 2)),
+      publishedAt: DateTime.now().subtract(const Duration(days: 2)),
+      isMemberOnly: false,
     ),
     ArticleModel(
       id: '2',
-      authorId: 'a2',
-      title: 'Dart\'ta Sealed Classes ile Tip Güvenli State Yönetimi',
+      title: 'Clean Architecture ile Ölçeklenebilir Backend Sistemleri',
       subtitle:
-          'Result, Either pattern\'larını Dart 3\'ün sealed class\'larıyla nasıl uygularsınız?',
-      authorName: 'Elif Kaya',
-      authorInitials: 'EK',
-      readingMinutes: 7,
-      tag: 'Dart',
-      clapCount: 89,
-      isMemberOnly: true,
+          'SOLID prensipleri ve clean architecture kullanarak sürdürülebilir kod yazın',
+      content:
+          'Clean Architecture, Robert C. Martin tarafından önerilen bir yazılım mimari yaklaşımıdır...',
+      coverImageUrl: 'https://picsum.photos/800/400?random=2',
+      slug: 'clean-architecture-scalable-backend',
+      status: ArticleStatus.published,
+      readingTimeMinutes: 12,
+      viewCount: 890,
+      clapCount: 32,
+      author: UserPreviewModel(
+        id: 'author2',
+        username: 'backendguru',
+        displayName: 'Backend Guru',
+        photoUrl: 'https://picsum.photos/100/100?random=11',
+      ),
+      tags: [
+        TagModel(id: '4', name: 'Backend', slug: 'backend', articleCount: 310),
+        TagModel(
+          id: '5',
+          name: 'Clean Code',
+          slug: 'clean-code',
+          articleCount: 95,
+        ),
+      ],
+      createdAt: DateTime.now().subtract(const Duration(days: 5)),
+      publishedAt: DateTime.now().subtract(const Duration(days: 5)),
       isBookmarked: true,
-      coverImageUrl: 'https://picsum.photos/seed/dart2/320/220',
-      authorImageUrl: 'https://i.pravatar.cc/150?img=35',
-      publishedAt: DateTime.now().subtract(const Duration(hours: 8)),
+      isClapped: true,
+      isMemberOnly: true,
     ),
     ArticleModel(
       id: '3',
-      authorId: 'a3',
-      title: 'pgvector ile Semantik Arama Sistemi Kurma',
+      title: 'AI ile Kişiselleştirilmiş Kullanıcı Deneyimleri',
       subtitle:
-          'OpenAI embedding\'leri ve PostgreSQL pgvector extension ile benzerlik araması.',
-      authorName: 'Mert Öztürk',
-      authorInitials: 'MÖ',
-      readingMinutes: 5,
-      tag: 'AI',
-      clapCount: 203,
-      coverImageUrl: 'https://picsum.photos/seed/ai3/320/220',
-      authorImageUrl: 'https://i.pravatar.cc/150?img=17',
+          'Makine öğrenmesi algoritmaları kullanarak kullanıcı davranışlarını analiz edin',
+      content:
+          'Yapay zeka, modern uygulamalarda kullanıcı deneyimini kişiselleştirmek için vazgeçilmez hale geldi...',
+      coverImageUrl: 'https://picsum.photos/800/400?random=3',
+      slug: 'ai-personalized-user-experiences',
+      status: ArticleStatus.published,
+      readingTimeMinutes: 10,
+      viewCount: 2100,
+      clapCount: 78,
+      author: UserPreviewModel(
+        id: 'author3',
+        username: 'aiml',
+        displayName: 'AI/ML Engineer',
+        photoUrl: 'https://picsum.photos/100/100?random=12',
+      ),
+      tags: [
+        TagModel(
+          id: '7',
+          name: 'Yapay Zeka',
+          slug: 'yapay-zeka',
+          articleCount: 430,
+        ),
+        TagModel(
+          id: '8',
+          name: 'Machine Learning',
+          slug: 'machine-learning',
+          articleCount: 280,
+        ),
+      ],
+      createdAt: DateTime.now().subtract(const Duration(days: 1)),
       publishedAt: DateTime.now().subtract(const Duration(days: 1)),
-    ),
-    ArticleModel(
-      id: '4',
-      authorId: 'a4',
-      title: 'Supabase ile Gerçek Zamanlı Flutter Uygulaması',
-      subtitle: 'Realtime subscription, auth ve storage — hepsi tek backendde.',
-      authorName: 'Selin Arslan',
-      authorInitials: 'SA',
-      readingMinutes: 6,
-      tag: 'Backend',
-      clapCount: 67,
-      coverImageUrl: 'https://picsum.photos/seed/backend4/320/220',
-      authorImageUrl: 'https://i.pravatar.cc/150?img=49',
-      publishedAt: DateTime.now().subtract(const Duration(days: 2)),
-    ),
-    ArticleModel(
-      id: '5',
-      authorId: 'a5',
-      title: 'Riverpod\'dan GetX\'e Geçiş: Fırsatlar ve Tuzaklar',
-      subtitle: 'İki state management yaklaşımının karşılaştırmalı analizi.',
-      authorName: 'Can Demir',
-      authorInitials: 'CD',
-      readingMinutes: 9,
-      tag: 'Flutter',
-      clapCount: 311,
-      isMemberOnly: true,
-      isBookmarked: true,
-      coverImageUrl: 'https://picsum.photos/seed/flutter5/320/220',
-      authorImageUrl: 'https://i.pravatar.cc/150?img=63',
-      publishedAt: DateTime.now().subtract(const Duration(days: 3)),
+      isMemberOnly: false,
     ),
   ];
 
   static List<ArticleModel> mockTrending() =>
-      mockFeed().toList()..sort((a, b) => b.clapCount.compareTo(a.clapCount));
+      mockFeed()..sort((a, b) => b.clapCount.compareTo(a.clapCount));
 }

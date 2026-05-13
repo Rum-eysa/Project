@@ -1,4 +1,4 @@
-// ============================================================================
+﻿// ============================================================================
 // SHARED WIDGETS
 // ============================================================================
 // Dosya: core/widgets/shared_widgets.dart
@@ -28,7 +28,7 @@ class ArticleCard extends StatelessWidget {
   const ArticleCard({
     super.key,
     required this.title,
-    required this.subtitle,
+    this.subtitle,
     required this.authorName,
     required this.authorInitials,
     required this.readingMinutes,
@@ -46,7 +46,7 @@ class ArticleCard extends StatelessWidget {
   });
 
   final String title;
-  final String subtitle;
+  final String? subtitle;
   final String authorName;
   final String authorInitials;
   final int readingMinutes;
@@ -113,7 +113,7 @@ class ArticleCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        subtitle,
+                        subtitle ?? '',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.titleMedium,
