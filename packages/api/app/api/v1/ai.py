@@ -2,7 +2,9 @@ import httpx
 import logging
 
 logger = logging.getLogger("app.ai")
-from fastapi import APIRouter
+import uuid
+from typing import Optional
+from fastapi import APIRouter, Query
 from app.api.dependencies import CurrentUser
 from app.core.config import settings
 from app.core.exceptions import AppException
