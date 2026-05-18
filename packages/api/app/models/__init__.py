@@ -5,5 +5,6 @@ from .tag import Tag
 from .article_tag import ArticleTag
 from .clap import Clap
 from .follow import Follow
+from .media import Media
 
-__all__ = ["User", "RefreshToken", "Article", "Tag", "ArticleTag", "Clap", "Follow"]
+__all__ = ["User", "RefreshToken", "Article", "Tag", "ArticleTag", "Clap", "Follow", "Media"]

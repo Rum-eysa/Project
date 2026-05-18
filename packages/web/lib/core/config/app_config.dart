@@ -1,38 +1,49 @@
 class AppConfig {
-  static const String apiBaseUrl = 'http://127.0.0.1:8000/api/v1';
+  static String get apiBaseUrl {
+    final host = Uri.base.host.isEmpty ? '127.0.0.1' : Uri.base.host;
+    return 'http://$host:8000'; 
+  }
+
   static const int requestTimeout = 30000;
 }
 
-/// Backend endpoint'leri — /api/v1 prefix ApiClient.baseUrl'de var
 class ApiEndpoints {
+  static const String _prefix = '/api/v1';
+
   // Auth
-  static const String register = '/auth/register';
-  static const String login = '/auth/login';
-  static const String logout = '/auth/logout';
-  static const String logoutAll = '/auth/logout-all';
-  static const String refresh = '/auth/refresh';
-  static const String me = '/auth/me';
-  static const String forgotPassword = '/auth/forgot-password';
-  static const String resetPassword = '/auth/reset-password';
-  static const String googleLogin = '/auth/google';
+  static const String register = '$_prefix/auth/register';
+  static const String login = '$_prefix/auth/login';
+  static const String logout = '$_prefix/auth/logout';
+  static const String logoutAll = '$_prefix/auth/logout-all';
+  static const String refresh = '$_prefix/auth/refresh';
+  static const String me = '$_prefix/auth/me';
+  static const String forgotPassword = '$_prefix/auth/forgot-password';
+  static const String resetPassword = '$_prefix/auth/reset-password';
+  static const String googleLogin = '$_prefix/auth/google';
 
   // Tags
-  static const String tags = '/tags';
-  static const String tagsTrending = '/tags/trending';
-  static String tagArticles(String tagName) => '/tags/$tagName/articles';
+  static const String tags = '$_prefix/tags';
+  static const String tagsTrending = '$_prefix/tags/trending';
+  static String tagArticles(String tagName) => '$_prefix/tags/$tagName/articles';
 
   // Users
-  static const String myProfile = '/users/me';
-  static const String userProfile = '/users'; // + /{username}
+  static const String myProfile = '$_prefix/users/me';
+  static const String userProfile = '$_prefix/users';
 
   // Articles
-  static const String articles = '/articles';
-  static const String myArticles = '/articles/my';
+  static const String articles = '$_prefix/articles';
+  static const String myArticles = '$_prefix/articles/my';
 
   // Reading List
-  static const String readingList = '/reading-list';
+  static const String readingList = '$_prefix/reading-list';
   static String readingListArticle(String articleId) =>
-      '/reading-list/$articleId';
+      '$_prefix/reading-list/$articleId';
+
+  // Upload
+  static const String upload = '$_prefix/upload';
+
+  // AI
+  static const String aiAssist = '$_prefix/ai/assist';
 }
 
 class StorageKeys {

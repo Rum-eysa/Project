@@ -9,8 +9,10 @@
 // ============================================================================
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import '../controllers/home_controller.dart';
+import '../models/article_model.dart';
 import '../../articles/views/article_detail_view.dart';
 import '../../../core/widgets/shared_widgets.dart';
 import '../../../core/widgets/app_colors_ext.dart';
@@ -258,6 +260,7 @@ class _FeedList extends GetView<HomeController> {
                   ),
                   onClapTap: () => controller.toggleClap(feed[i].id),
                   onBookmarkTap: () => controller.toggleBookmark(feed[i].id),
+                  onMoreTap: () => _showArticleActions(context, feed[i]),
                 ),
               ),
             ),
@@ -280,6 +283,53 @@ class _FeedList extends GetView<HomeController> {
         ],
       );
     });
+  }
+
+  void _showArticleActions(BuildContext context, ArticleModel article) {
+    Get.bottomSheet(
+      SafeArea(
+        child: Material(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.open_in_new_rounded),
+                title: const Text('Makaleyi aç'),
+                onTap: () {
+                  Get.back();
+                  Get.to(
+                    () => ArticleDetailView(article: article),
+                    transition: Transition.cupertino,
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.bookmark_border_rounded),
+                title: Text(
+                  article.isBookmarked ? 'Kayıtlardan çıkar' : 'Kaydet',
+                ),
+                onTap: () {
+                  Get.back();
+                  controller.toggleBookmark(article.id);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.link_rounded),
+                title: const Text('Bağlantıyı kopyala'),
+                onTap: () async {
+                  Get.back();
+                  final path = '/article/${article.id}';
+                  await Clipboard.setData(ClipboardData(text: path));
+                  Get.snackbar('Bağlantı kopyalandı', path);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

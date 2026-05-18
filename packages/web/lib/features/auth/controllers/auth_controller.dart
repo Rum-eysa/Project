@@ -9,7 +9,10 @@ import '../models/user_model.dart' hide TokenResponse;
 class AuthController extends GetxController {
   final _apiClient = ApiClient();
   final _storage = SecureStorageService();
-  final _googleSignIn = GoogleSignIn(scopes: ['email', 'profile']);
+  final _googleSignIn = GoogleSignIn(
+    scopes: ['email', 'profile'],
+    clientId: '1097815908145-hqcka940ek0dlvsl5oic52kie36prr3s.apps.googleusercontent.com',
+  );
 
   final isLoading = false.obs;
   final isPasswordResetLoading = false.obs;

@@ -1,4 +1,4 @@
-﻿name: medium
+name: medium
 description: "Medium - Full Stack Writing Platform"
 publish_to: 'none'
 
@@ -21,6 +21,8 @@ dependencies:
   intl: ^0.20.2
   timeago: ^3.6.0
   shimmer: ^3.0.0
+  flutter_markdown: ^0.7.7+1
+  file_picker: ^3.0.4
 
 dev_dependencies:
   flutter_test:

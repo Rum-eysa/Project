@@ -1,14 +1,5 @@
 import pytest
-from unittest.mock import patch
 from httpx import AsyncClient, ASGITransport
-
-
-@pytest.fixture(autouse=True)
-def mock_firebase():
-    """Testlerde Firebase baslatmayi atla."""
-    with patch("app.core.firebase.initialize_firebase"):
-        with patch("app.core.firebase.get_firestore"):
-            yield
 
 
 @pytest.mark.asyncio

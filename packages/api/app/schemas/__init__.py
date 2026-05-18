@@ -8,6 +8,7 @@ from .article import (
     ArticleCreate, ArticleRead, ArticleUpdate, ArticleListItem,
     TagRead, ClapResponse, FollowResponse,
 )
+from .ai import AIRequest, AIResponse
 
 __all__ = [
     "ResponseEnvelope", "ErrorDetail", "ok", "fail",
@@ -16,4 +17,5 @@ __all__ = [
     "RefreshRequest", "ForgotPasswordRequest", "ResetPasswordRequest",
     "ArticleCreate", "ArticleRead", "ArticleUpdate", "ArticleListItem",
     "TagRead", "ClapResponse", "FollowResponse",
+    "AIRequest", "AIResponse",
 ]

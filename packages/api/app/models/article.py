@@ -1,17 +1,22 @@
-from sqlalchemy import String, Boolean, DateTime, Text, Integer, ForeignKey, Enum
+from __future__ import annotations
+
+import enum
+from datetime import datetime
+from typing import TYPE_CHECKING
+
+from sqlalchemy import DateTime, Enum, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
-from datetime import datetime
-import enum
+
 from app.core.database import Base
-from __future__ import annotations
-from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from app.models.user import User
     from app.models.tag import Tag
     from app.models.clap import Clap
     from app.models.comment import Comment
+
+
 class ArticleStatus(str, enum.Enum):
     DRAFT     = "draft"
     PUBLISHED = "published"

@@ -1,4 +1,4 @@
-﻿// ============================================================================
+// ============================================================================
 // SHARED WIDGETS
 // ============================================================================
 // Dosya: core/widgets/shared_widgets.dart
@@ -107,17 +107,26 @@ class ArticleCard extends StatelessWidget {
                     children: [
                       Text(
                         title,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        subtitle ?? '',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleMedium,
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 18,
+                        ),
                       ),
+                      if (subtitle != null && subtitle!.trim().isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          subtitle!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontSize: 14,
+                            color: context.appColors.textSub,
+                            fontWeight: FontWeight.w400,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -204,6 +213,7 @@ class MiniArticleCard extends StatelessWidget {
     this.clapCount = 0,
     this.isMemberOnly = false,
     this.onTap,
+    this.onEditTap,
   });
 
   final String title;
@@ -212,6 +222,7 @@ class MiniArticleCard extends StatelessWidget {
   final int clapCount;
   final bool isMemberOnly;
   final VoidCallback? onTap;
+  final VoidCallback? onEditTap;
 
   @override
   Widget build(BuildContext context) {
@@ -237,6 +248,20 @@ class MiniArticleCard extends StatelessWidget {
                 if (isMemberOnly) ...[
                   const SizedBox(width: 8),
                   const MemberBadge(),
+                ],
+                if (onEditTap != null) ...[
+                  const SizedBox(width: 8),
+                  IconButton(
+                    icon: Icon(
+                      Icons.edit_note_rounded,
+                      size: 20,
+                      color: context.appColors.textSub,
+                    ),
+                    onPressed: onEditTap,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                    tooltip: 'Düzenle',
+                  ),
                 ],
               ],
             ),

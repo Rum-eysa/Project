@@ -16,7 +16,7 @@ router = APIRouter()
 # ── US-006 + US-007: Olustur ──────────────────────────────────────────────────
 
 @router.post(
-    "/",
+    "",
     response_model=ResponseEnvelope[ArticleRead],
     status_code=201,
     summary="US-006/007 — Taslak kaydet veya yayinla",
@@ -38,7 +38,7 @@ async def create_article(
 # ── Listeleme ─────────────────────────────────────────────────────────────────
 
 @router.get(
-    "/",
+    "",
     response_model=ResponseEnvelope[list[ArticleListItem]],
     summary="Yayinlanmis makaleler",
 )

@@ -3,13 +3,15 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+import os
 
 from app.core.config import settings
 from app.core.database import engine, Base
 from app.core.exceptions import AppException
 from app.schemas.base import ResponseEnvelope, ErrorDetail
 from app.api.middleware import timing_middleware
-from app.api.v1 import auth, users, articles, comments, notifications, reading_list, search, tags
+from app.api.v1 import auth, users, articles, comments, notifications, reading_list, search, tags, upload, ai
 
 import app.models  # noqa: F401
 
@@ -89,7 +91,11 @@ app.include_router(notifications.router, prefix=f"{settings.API_V1_STR}/notifica
 app.include_router(reading_list.router,  prefix=f"{settings.API_V1_STR}/reading-list", tags=["reading-list"])
 app.include_router(search.router,        prefix=f"{settings.API_V1_STR}/search", tags=["search"])
 app.include_router(tags.router,           prefix=f"{settings.API_V1_STR}/tags",   tags=["tags"])
-app.include_router(tags.router,           prefix=f"{settings.API_V1_STR}/tags",   tags=["tags"])
+app.include_router(upload.router,         prefix=f"{settings.API_V1_STR}/upload", tags=["upload"])
+app.include_router(ai.router,             prefix=f"{settings.API_V1_STR}/ai",     tags=["ai"])
+
+os.makedirs("uploads", exist_ok=True)
+app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 
 
 @app.get("/health", tags=["system"])

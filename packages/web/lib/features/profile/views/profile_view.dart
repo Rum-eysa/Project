@@ -10,7 +10,9 @@
 // ============================================================================
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import '../../editor/controllers/editor_controller.dart';
 import '../../auth/controllers/auth_controller.dart';
 import '../controllers/profile_controller.dart';
 import '../../home/models/article_model.dart';
@@ -27,10 +29,17 @@ class ProfileView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tag = isOwnProfile ? 'me' : (userId ?? 'author');
-    final controller = Get.put(
-      ProfileController(isOwnProfile: isOwnProfile),
-      tag: tag,
-    );
+    final controller = Get.isRegistered<ProfileController>(tag: tag)
+        ? Get.find<ProfileController>(tag: tag)
+        : Get.put(
+            ProfileController(isOwnProfile: isOwnProfile, usernameParam: userId),
+            tag: tag,
+          );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!controller.isLoading.value) {
+        controller.refreshProfile();
+      }
+    });
     return _ProfileBody(controller: controller);
   }
 }
@@ -57,9 +66,10 @@ class _ProfileBody extends StatelessWidget {
                   // Tema toggle
                   Obx(() {
                     final tc = ThemeController.to;
+                    final isDark = tc.isDarkRx.value;
                     return IconButton(
                       icon: Icon(
-                        tc.isDark
+                        isDark
                             ? Icons.wb_sunny_outlined
                             : Icons.nights_stay_outlined,
                         size: 20,
@@ -96,7 +106,7 @@ class _ProfileBody extends StatelessWidget {
                 ],
                 IconButton(
                   icon: const Icon(Icons.more_horiz, size: 20),
-                  onPressed: () {},
+                  onPressed: () => _showProfileActions(context),
                 ),
               ],
               bottom: PreferredSize(
@@ -130,13 +140,65 @@ class _ProfileBody extends StatelessWidget {
               SliverFillRemaining(
                 child: TabBarView(
                   children: [
-                    _ArticleTab(articles: ArticleModel.mockFeed()),
-                    _ArticleTab(articles: ArticleModel.mockTrending()),
-                    _SavedTab(),
+                    Obx(
+                      () => _ArticleTab(
+                        articles: controller.articles.toList(),
+                        isOwnProfile: controller.isOwnProfile,
+                      ),
+                    ),
+                    Obx(
+                      () => _ArticleTab(
+                        articles: controller.articles.toList()
+                          ..sort((a, b) => b.clapCount.compareTo(a.clapCount)),
+                        isOwnProfile: controller.isOwnProfile,
+                      ),
+                    ),
+                    Obx(
+                      () => _SavedTab(
+                        articles: controller.savedArticles.toList(),
+                      ),
+                    ),
                     if (controller.isOwnProfile) const _StatsTab(),
                   ],
                 ),
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showProfileActions(BuildContext context) {
+    Get.bottomSheet(
+      SafeArea(
+        child: Material(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.link_rounded),
+                title: const Text('Profil bağlantısını kopyala'),
+                onTap: () async {
+                  Get.back();
+                  final path = controller.isOwnProfile
+                      ? '/profile'
+                      : '/profile/${controller.username.value}';
+                  await Clipboard.setData(ClipboardData(text: path));
+                  Get.snackbar('Bağlantı kopyalandı', path);
+                },
+              ),
+              if (controller.isOwnProfile)
+                ListTile(
+                  leading: const Icon(Icons.edit_outlined),
+                  title: const Text('Profili düzenle'),
+                  onTap: () {
+                    Get.back();
+                    Get.toNamed('/profile/edit');
+                  },
+                ),
             ],
           ),
         ),
@@ -175,31 +237,39 @@ class _ProfileHeader extends StatelessWidget {
           const SizedBox(height: 14),
 
           // İsim
-          Text(
-            ctrl.displayName,
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-              fontFamily: 'Georgia',
-              color: context.appColors.text,
+          Obx(
+            () => Text(
+              ctrl.displayName.value.isEmpty
+                  ? 'Profil'
+                  : ctrl.displayName.value,
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+                fontFamily: 'Georgia',
+                color: context.appColors.text,
+              ),
             ),
           ),
           const SizedBox(height: 2),
 
           // Kullanıcı adı
-          Text(
-            '@${ctrl.username}',
-            style: TextStyle(fontSize: 13, color: context.appColors.textSub),
+          Obx(
+            () => Text(
+              ctrl.username.value.isEmpty ? '@-' : '@${ctrl.username.value}',
+              style: TextStyle(fontSize: 13, color: context.appColors.textSub),
+            ),
           ),
           const SizedBox(height: 10),
 
           // Biyografi
-          Text(
-            ctrl.bio,
-            style: TextStyle(
-              fontSize: 14,
-              height: 1.5,
-              color: context.appColors.text,
+          Obx(
+            () => Text(
+              ctrl.bio.value.isEmpty ? 'Henüz biyografi eklenmemiş.' : ctrl.bio.value,
+              style: TextStyle(
+                fontSize: 14,
+                height: 1.5,
+                color: context.appColors.text,
+              ),
             ),
           ),
           const SizedBox(height: 16),
@@ -207,7 +277,12 @@ class _ProfileHeader extends StatelessWidget {
           // İstatistikler satırı
           Row(
             children: [
-              _StatItem(value: ctrl.articleCount.toString(), label: 'Yazı'),
+              Obx(
+                () => _StatItem(
+                  value: ctrl.articleCount.toString(),
+                  label: 'Yazı',
+                ),
+              ),
               const SizedBox(width: 24),
               GestureDetector(
                 onTap: () => Get.toNamed('/followers'),
@@ -672,8 +747,9 @@ class _FollowButton extends StatelessWidget {
 // ── Makale sekmesi ────────────────────────────────────────────────────────────
 
 class _ArticleTab extends StatelessWidget {
-  const _ArticleTab({required this.articles});
+  const _ArticleTab({required this.articles, this.isOwnProfile = false});
   final List<ArticleModel> articles;
+  final bool isOwnProfile;
 
   @override
   Widget build(BuildContext context) {
@@ -698,6 +774,15 @@ class _ArticleTab extends StatelessWidget {
             () => ArticleDetailView(article: a),
             transition: Transition.cupertino,
           ),
+          onEditTap: isOwnProfile
+              ? () {
+                  final editorCtrl = Get.isRegistered<EditorController>()
+                      ? Get.find<EditorController>()
+                      : Get.put(EditorController());
+                  editorCtrl.initForEdit(a);
+                  Get.toNamed('/editor');
+                }
+              : null,
         );
       },
     );
@@ -707,12 +792,13 @@ class _ArticleTab extends StatelessWidget {
 // ── Kayıtlar sekmesi — US-018 ────────────────────────────────────────────────
 
 class _SavedTab extends StatelessWidget {
+  const _SavedTab({required this.articles});
+
+  final List<ArticleModel> articles;
+
   @override
   Widget build(BuildContext context) {
-    final saved = ArticleModel.mockFeed()
-        .where((a) => a.clapCount > 100)
-        .toList();
-    if (saved.isEmpty) {
+    if (articles.isEmpty) {
       return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -736,7 +822,7 @@ class _SavedTab extends StatelessWidget {
         ),
       );
     }
-    return _ArticleTab(articles: saved);
+    return _ArticleTab(articles: articles);
   }
 }
 

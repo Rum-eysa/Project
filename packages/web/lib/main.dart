@@ -13,6 +13,7 @@ import 'features/auth/views/forgot_password_view.dart';
 import 'features/auth/views/reset_password_view.dart';
 import 'features/backlog/views/backlog_views.dart';
 import 'features/editor/views/editor_view.dart';
+import 'features/editor/controllers/editor_controller.dart';
 import 'features/home/views/home_view.dart';
 import 'features/home/widgets/left_sidebar.dart';
 import 'features/home/widgets/right_sidebar.dart';
@@ -35,6 +36,13 @@ Future<void> main() async {
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
+  static const Set<String> _authRoutes = {
+    '/login',
+    '/register',
+    '/forgot-password',
+    '/reset-password',
+  };
+
   @override
   Widget build(BuildContext context) {
     // ✅ themeMode parametresi YOK — ever() ile Get.changeThemeMode() yönetiyor
@@ -46,6 +54,10 @@ class MyApp extends StatelessWidget {
       home: const HomeView(),
       builder: (context, child) {
         if (child == null) return const SizedBox();
+
+        if (_authRoutes.contains(Get.currentRoute)) {
+          return child;
+        }
 
         final isWide = MediaQuery.of(context).size.width >= 1180;
 
@@ -96,6 +108,10 @@ class MyApp extends StatelessWidget {
                           icon: const Icon(Icons.edit_outlined),
                           onPressed: () {
                             if (isAuth) {
+                              final editorCtrl = Get.isRegistered<EditorController>()
+                                  ? Get.find<EditorController>()
+                                  : Get.put(EditorController());
+                              editorCtrl.reset();
                               Get.toNamed('/editor');
                             } else {
                               Get.snackbar(
@@ -174,7 +190,7 @@ class MyApp extends StatelessWidget {
             height: 60,
             child: Center(
               child: Text(
-                '© 2024 Medium Clone',
+                '© 2024 Blogify. Tüm hakları saklıdır.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),

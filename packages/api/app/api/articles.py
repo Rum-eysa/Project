@@ -2,17 +2,15 @@ import uuid
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-
+from app.schemas.envelope import ResponseEnvelope
 from app.core.database import get_db
-from app.api.dependencies import get_current_user   # JWT'den gelen user
+from app.api.dependencies import get_current_user
 from app.models.article import Article, ArticleStatus
 from app.models.tag import Tag
 from app.schemas.article import ArticleCreate, ArticleUpdate, ArticleOut
 
 router = APIRouter(prefix="/articles", tags=["Articles"])
 
-
-# ── Yardımcı ─────────────────────────────────────────────────────────────────
 
 def _get_or_404(article_id: str, db: Session) -> Article:
     article = db.query(Article).filter(Article.id == article_id).first()
@@ -30,8 +28,6 @@ def _resolve_tags(tag_ids: list[str], db: Session) -> list[Tag]:
     return tags
 
 
-# ── CREATE ────────────────────────────────────────────────────────────────────
-
 @router.post("/", response_model=ArticleOut, status_code=status.HTTP_201_CREATED)
 def create_article(
     body: ArticleCreate,
@@ -39,7 +35,6 @@ def create_article(
     current_user=Depends(get_current_user),
 ):
     tags = _resolve_tags(body.tag_ids, db)
-
     article = Article(
         id=str(uuid.uuid4()),
         author_id=current_user.id,
@@ -51,19 +46,15 @@ def create_article(
         slug=body.slug,
         reading_time_minutes=body.reading_time_minutes,
         tags=tags,
-        # Eğer direkt published olarak kaydediliyorsa published_at doldur
         published_at=datetime.now(timezone.utc) if body.status == ArticleStatus.PUBLISHED else None,
     )
-
     db.add(article)
     db.commit()
     db.refresh(article)
     return article
 
 
-# ── LIST ──────────────────────────────────────────────────────────────────────
-
-@router.get("/", response_model=list[ArticleOut])
+@router.get("/", response_model=ResponseEnvelope[list[ArticleOut]])
 def list_articles(
     skip: int = 0,
     limit: int = 20,
@@ -73,22 +64,18 @@ def list_articles(
     q = db.query(Article)
     if status:
         q = q.filter(Article.status == status)
-    return q.order_by(Article.created_at.desc()).offset(skip).limit(limit).all()
+    articles = q.order_by(Article.created_at.desc()).offset(skip).limit(limit).all()
+    return ResponseEnvelope(success=True, data=articles)
 
-
-# ── GET ───────────────────────────────────────────────────────────────────────
 
 @router.get("/{article_id}", response_model=ArticleOut)
 def get_article(article_id: str, db: Session = Depends(get_db)):
     article = _get_or_404(article_id, db)
-    # view_count artır
     article.view_count += 1
     db.commit()
     db.refresh(article)
     return article
 
-
-# ── UPDATE ────────────────────────────────────────────────────────────────────
 
 @router.patch("/{article_id}", response_model=ArticleOut)
 def update_article(
@@ -98,17 +85,12 @@ def update_article(
     current_user=Depends(get_current_user),
 ):
     article = _get_or_404(article_id, db)
-
     if article.author_id != current_user.id:
         raise HTTPException(status_code=403, detail="Bu makaleyi düzenleme yetkiniz yok")
 
     update_data = body.model_dump(exclude_unset=True)
-
-    # tag_ids ayrıca işle
     if "tag_ids" in update_data:
         article.tags = _resolve_tags(update_data.pop("tag_ids"), db)
-
-    # published_at sadece ilk kez PUBLISHED olunca set edilir
     if update_data.get("status") == ArticleStatus.PUBLISHED and not article.published_at:
         article.published_at = datetime.now(timezone.utc)
 
@@ -120,8 +102,6 @@ def update_article(
     return article
 
 
-# ── DELETE ────────────────────────────────────────────────────────────────────
-
 @router.delete("/{article_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_article(
     article_id: str,
@@ -129,9 +109,7 @@ def delete_article(
     current_user=Depends(get_current_user),
 ):
     article = _get_or_404(article_id, db)
-
     if article.author_id != current_user.id:
         raise HTTPException(status_code=403, detail="Bu makaleyi silme yetkiniz yok")
-
     db.delete(article)
     db.commit()

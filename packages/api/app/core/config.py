@@ -15,8 +15,8 @@ class Settings(BaseSettings):
     DEBUG: bool = False
     API_V1_STR: str = "/api/v1"
 
-    # PostgreSQL
-    DATABASE_URL: str = "postgresql+asyncpg://postgres:postgres123@db:5432/myapp"
+    # Database
+    DATABASE_URL: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/medium_db"
 
     # JWT
     JWT_SECRET_KEY: str = "change-this-in-production-min-32-chars"
@@ -27,13 +27,21 @@ class Settings(BaseSettings):
     # CORS
     ALLOWED_ORIGINS: List[str] = ["http://localhost:3000"]
     GOOGLE_CLIENT_ID: str | None = None
+    GEMINI_API_KEY: str | None = None
 
-    @field_validator("DATABASE_URL")
+    @field_validator("DEBUG", mode="before")
     @classmethod
-    def validate_db_url(cls, v: str) -> str:
-        if not v.startswith("postgresql+asyncpg"):
-            raise ValueError("Async surucu (asyncpg) zorunludur.")
+    def parse_debug(cls, v):
+        if isinstance(v, bool):
+            return v
+        if isinstance(v, str):
+            normalized = v.strip().lower()
+            if normalized in {"1", "true", "yes", "on", "debug", "dev", "development"}:
+                return True
+            if normalized in {"0", "false", "no", "off", "release", "prod", "production"}:
+                return False
         return v
+
 
 
 settings = Settings()

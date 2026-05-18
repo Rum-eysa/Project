@@ -17,6 +17,7 @@ class ThemeController extends GetxController {
 
   final _isDark = true.obs;
 
+  RxBool get isDarkRx => _isDark;
   bool get isDark => _isDark.value;
   ThemeData get current => isDark ? AppTheme.dark() : AppTheme.light();
   ThemeMode get mode => isDark ? ThemeMode.dark : ThemeMode.light;

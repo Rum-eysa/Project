@@ -13,10 +13,14 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:get/get.dart';
+import '../controllers/article_controller.dart';
 import '../../home/models/article_model.dart';
 import '../../../core/widgets/shared_widgets.dart';
 import '../../../core/widgets/app_colors_ext.dart';
+import '../../auth/controllers/auth_controller.dart';
+import '../../editor/controllers/editor_controller.dart';
 import 'comments_sheet.dart';
 
 class ArticleDetailView extends StatefulWidget {
@@ -30,30 +34,88 @@ class ArticleDetailView extends StatefulWidget {
 class _ArticleDetailViewState extends State<ArticleDetailView> {
   final _scrollCtrl = ScrollController();
 
+  late ArticleModel _article;
   bool _isFollowing = false;
   bool _isBookmarked = false;
   int _clapCount = 0;
   int _myClaps = 0;
-  bool _appBarVisible = true;
-  double _lastOffset = 0;
+
+  // YENİ: içerik yüklenme durumu
+  bool _isContentLoading = false;
+  String? _contentError;
 
   @override
   void initState() {
     super.initState();
-    _clapCount = widget.article.clapCount;
-    _myClaps = widget.article.isClapped ? 1 : 0;
-    _isBookmarked = widget.article.isBookmarked;
-    _scrollCtrl.addListener(_onScroll);
+    _article = widget.article;
+    _syncArticleState(_article);
+    _loadFullArticle();
   }
 
-  void _onScroll() {
-    final offset = _scrollCtrl.offset;
-    final goingDown = offset > _lastOffset;
-    _lastOffset = offset;
-    if (goingDown && _appBarVisible && offset > 80) {
-      setState(() => _appBarVisible = false);
-    } else if (!goingDown && !_appBarVisible) {
-      setState(() => _appBarVisible = true);
+  void _syncArticleState(ArticleModel article) {
+    _clapCount = article.clapCount;
+    _myClaps = article.isClapped ? 1 : 0;
+    _isBookmarked = article.isBookmarked;
+  }
+
+  Future<void> _loadFullArticle() async {
+    if (!Get.isRegistered<ArticleController>()) {
+      debugPrint('⚠️ ArticleController kayıtlı değil!');
+      return;
+    }
+
+    // İçerik zaten varsa yükleme göstergesini gösterme
+    if (_article.content.trim().isEmpty) {
+      setState(() {
+        _isContentLoading = true;
+        _contentError = null;
+      });
+    }
+
+    try {
+      final article = await Get.find<ArticleController>().fetchArticleById(
+        _article.id,
+        showError: false,
+      );
+
+      if (!mounted) return;
+
+      if (article == null) {
+        // API null döndürdü — mevcut içeriği koru, hata göster
+        setState(() {
+          _isContentLoading = false;
+          if (_article.content.trim().isEmpty) {
+            _contentError = 'Makale içeriği yüklenemedi. Tekrar dene.';
+          }
+        });
+        return;
+      }
+
+      debugPrint('📄 API content uzunluğu: ${article.content.length}');
+
+      setState(() {
+        _isContentLoading = false;
+        _contentError = null;
+
+        // FIX: API boş content dönerse eski içeriği koru
+        if (article.content.trim().isEmpty &&
+            _article.content.trim().isNotEmpty) {
+          _article = article.copyWith(content: _article.content);
+        } else {
+          _article = article;
+        }
+
+        _syncArticleState(_article);
+      });
+    } catch (e) {
+      debugPrint('❌ fetchArticleById hatası: $e');
+      if (!mounted) return;
+      setState(() {
+        _isContentLoading = false;
+        if (_article.content.trim().isEmpty) {
+          _contentError = 'Bir hata oluştu. Lütfen tekrar dene.';
+        }
+      });
     }
   }
 
@@ -82,9 +144,64 @@ class _ArticleDetailViewState extends State<ArticleDetailView> {
     setState(() => _isFollowing = !_isFollowing);
   }
 
+  Future<void> _shareArticle() async {
+    final articlePath = '/article/${_article.id}';
+    await Clipboard.setData(ClipboardData(text: articlePath));
+    if (!mounted) return;
+    Get.snackbar('Bağlantı kopyalandı', articlePath);
+  }
+
+  void _editArticle() {
+    Get.back(); // alt menüyü kapat
+    final editorCtrl = Get.put(EditorController());
+    editorCtrl.initForEdit(_article);
+    Get.toNamed('/editor');
+  }
+
+  void _showMoreActions() {
+    final isAuthor = Get.isRegistered<AuthController>() &&
+        Get.find<AuthController>().currentUser.value?.id == _article.author.id;
+
+    Get.bottomSheet(
+      SafeArea(
+        child: Material(
+          color: context.theme.scaffoldBackgroundColor,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (isAuthor)
+                ListTile(
+                  leading: const Icon(Icons.edit_outlined),
+                  title: const Text('Düzenle'),
+                  onTap: _editArticle,
+                ),
+              ListTile(
+                leading: const Icon(Icons.link_rounded),
+                title: const Text('Bağlantıyı kopyala'),
+                onTap: () {
+                  Get.back();
+                  _shareArticle();
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.bookmark_border_rounded),
+                title: Text(_isBookmarked ? 'Kayıtlardan çıkar' : 'Kaydet'),
+                onTap: () {
+                  Get.back();
+                  _toggleBookmark();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final article = widget.article;
+    final article = _article;
 
     return Scaffold(
       body: CustomScrollView(
@@ -101,7 +218,7 @@ class _ArticleDetailViewState extends State<ArticleDetailView> {
               ),
               IconButton(
                 icon: const Icon(Icons.more_horiz, size: 20),
-                onPressed: () {},
+                onPressed: _showMoreActions,
               ),
               const SizedBox(width: 4),
             ],
@@ -157,17 +274,52 @@ class _ArticleDetailViewState extends State<ArticleDetailView> {
                                   ? 200
                                   : article.content.length,
                             )
-                          : _mockBody().substring(0, 200),
+                          : 'Bu makalenin önizlemesi henüz yüklenemedi.',
                     ),
                     const SizedBox(height: 32),
                   ] else ...[
-                    // Makale gövdesi
-                    Text(
-                      article.content.isNotEmpty
-                          ? article.content
-                          : _mockBody(),
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
+                    // ── İçerik alanı ─────────────────────────────────────
+                    if (_isContentLoading)
+                      // Yükleniyor göstergesi
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 48),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (_contentError != null)
+                      // Hata durumu — yeniden dene butonu
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 48),
+                        child: Center(
+                          child: Column(
+                            children: [
+                              Icon(
+                                Icons.error_outline_rounded,
+                                size: 40,
+                                color: context.appColors.textSub,
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                _contentError!,
+                                style: TextStyle(
+                                  color: context.appColors.textSub,
+                                  fontSize: 14,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 16),
+                              OutlinedButton.icon(
+                                onPressed: _loadFullArticle,
+                                icon: const Icon(Icons.refresh_rounded),
+                                label: const Text('Tekrar dene'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    else
+                      // Makale gövdesi
+                      ArticleContent(content: article.content),
+
                     const SizedBox(height: 40),
 
                     // Etiket
@@ -189,7 +341,7 @@ class _ArticleDetailViewState extends State<ArticleDetailView> {
                     const Divider(height: 1),
 
                     // İlgili makaleler — US-034
-                    _RelatedSection(),
+                    _RelatedSection(currentArticleId: article.id),
                   ],
 
                   const SizedBox(height: 80),
@@ -213,29 +365,101 @@ class _ArticleDetailViewState extends State<ArticleDetailView> {
           builder: (_) => CommentsSheet(articleId: article.id),
         ),
         onBookmark: _toggleBookmark,
+        onShare: _shareArticle,
       ),
     );
   }
+}
 
-  String _mockBody() => '''
-Clean Architecture, yazılım geliştirmede sorumlulukların net biçimde ayrıldığı bir tasarım yaklaşımıdır. Robert C. Martin tarafından tanımlanan bu yaklaşım, bağımlılıkların yalnızca içten dışa doğru akması gerektiğini savunur.
+class ArticleContent extends StatelessWidget {
+  const ArticleContent({super.key, required this.content});
 
-Flutter projelerinde bu yaklaşımı uyguladığınızda üç temel katman ortaya çıkar: Presentation, Domain ve Data. Her katmanın kendine özgü sorumlulukları ve bağımlılık kuralları vardır.
+  final String content;
 
-**Presentation Katmanı**
+  @override
+  Widget build(BuildContext context) {
+    final normalized = content.trim();
+    if (normalized.isEmpty) {
+      return Text(
+        'Bu makalenin içeriği henüz yüklenemedi.',
+        style: Theme.of(context).textTheme.bodyMedium,
+      );
+    }
 
-Bu katman, kullanıcı arayüzü widget'larını ve state yönetimini barındırır. GetX kullandığınızda Controller sınıfları bu katmanda yer alır. Controller, iş mantığından tamamen yalıtılmış olmalı; yalnızca UseCase çağrıları yapmalı ve UI state'ini yönetmelidir.
-
-**Domain Katmanı**
-
-Uygulamanın kalbidir. Repository arayüzleri, entity sınıfları ve use case'ler burada tanımlanır. Bu katman hiçbir framework'e bağımlı değildir — ne Flutter'a ne de GetX'e.
-
-**Data Katmanı**
-
-Repository implementasyonları, API client'ları ve local storage adaptörleri bu katmanda bulunur. Dış dünyayla tüm iletişim buradan yönetilir.
-
-Bu yapıyı doğru kurduğunuzda birim testler yazmak son derece kolaylaşır. Domain katmanını tamamen bağımsız test edebilir, mock repository'lerle presentation katmanını izole edebilirsiniz.
-''';
+    return MarkdownBody(
+      data: normalized,
+      selectable: true,
+      styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
+        p: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.8),
+        strong: const TextStyle(fontWeight: FontWeight.bold),
+        em: const TextStyle(fontStyle: FontStyle.italic),
+        h1: Theme.of(context).textTheme.headlineLarge,
+        h2: Theme.of(context).textTheme.headlineMedium,
+        h3: Theme.of(context).textTheme.headlineSmall,
+        blockquoteDecoration: BoxDecoration(
+          border: Border(
+            left: BorderSide(
+              color: Theme.of(context).colorScheme.primary,
+              width: 4,
+            ),
+          ),
+          color: Theme.of(context).colorScheme.surface,
+        ),
+        code: Theme.of(context).textTheme.bodySmall?.copyWith(
+          fontFamily: 'monospace',
+          backgroundColor: Theme.of(context).colorScheme.surface,
+        ),
+        codeblockDecoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surface,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.1)),
+        ),
+      ),
+      // ignore: deprecated_member_use
+      imageBuilder: (uri, title, alt) {
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 24, top: 12),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: Image.network(
+                    uri.toString(),
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) => Container(
+                      color: Theme.of(context).colorScheme.surface,
+                      alignment: Alignment.center,
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Text(
+                          'Görsel yüklenemedi',
+                          style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                if (alt != null && alt.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      alt,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
 }
 
 // ── Author row ────────────────────────────────────────────────────────────────
@@ -416,7 +640,6 @@ class _PaywallBanner extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // İlk 150 kelime önizleme
         ShaderMask(
           shaderCallback: (bounds) => LinearGradient(
             begin: Alignment.topCenter,
@@ -483,9 +706,21 @@ class _PaywallBanner extends StatelessWidget {
 // ── Related articles — US-034 ────────────────────────────────────────────────
 
 class _RelatedSection extends StatelessWidget {
+  const _RelatedSection({required this.currentArticleId});
+
+  final String currentArticleId;
+
   @override
   Widget build(BuildContext context) {
-    final related = ArticleModelMock.mockFeed().take(3).toList();
+    final related = Get.isRegistered<ArticleController>()
+        ? Get.find<ArticleController>().articles
+              .where((article) => article.id != currentArticleId)
+              .take(3)
+              .toList()
+        : <ArticleModel>[];
+
+    if (related.isEmpty) return const SizedBox.shrink();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -518,6 +753,7 @@ class _ArticleBottomBar extends StatelessWidget {
     required this.onClap,
     required this.onComment,
     required this.onBookmark,
+    required this.onShare,
   });
 
   final int clapCount;
@@ -526,6 +762,7 @@ class _ArticleBottomBar extends StatelessWidget {
   final VoidCallback onClap;
   final VoidCallback onComment;
   final VoidCallback onBookmark;
+  final VoidCallback onShare;
 
   @override
   Widget build(BuildContext context) {
@@ -612,7 +849,7 @@ class _ArticleBottomBar extends StatelessWidget {
               size: 20,
               color: context.appColors.textSub,
             ),
-            onPressed: () {},
+            onPressed: onShare,
           ),
         ],
       ),

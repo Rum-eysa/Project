@@ -10,11 +10,14 @@
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../../core/network/api_client.dart';
+import '../../../core/network/response_envelope.dart';
 import '../../home/models/article_model.dart';
 
 class SearchController extends GetxController {
   static SearchController get to => Get.find();
 
+  final _apiClient = ApiClient();
   final textCtrl = TextEditingController();
   final query = ''.obs;
   final isSearching = false.obs;
@@ -40,11 +43,11 @@ class SearchController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    // 500ms debounce — kullanıcı yazmayı bırakana kadar API çağrısı yapma
+    // 600ms debounce — kullanıcı yazmayı bitirene kadar API isteği göndermez (Sunucu optimizasyonu)
     _debounce = debounce(
       query,
       (_) => _performSearch(),
-      time: const Duration(milliseconds: 500),
+      time: const Duration(milliseconds: 600),
     );
   }
 
@@ -83,33 +86,53 @@ class SearchController extends GetxController {
 
     isSearching.value = true;
 
-    // Simüle edilmiş ağ gecikmesi — gerçek API çağrısıyla değiştir
-    await Future.delayed(const Duration(milliseconds: 400));
+    // Gerçek API Arama Entegrasyonu — GET /api/v1/search/?q={query}
+    try {
+      final response = await _apiClient.get(
+        '/api/v1/search',
+        queryParameters: {'q': q},
+      );
+      
+      final envelope = ResponseEnvelope<List<ArticleModel>>.fromJson(
+        response.data,
+        (json) {
+          if (json is List) {
+            return json
+                .map((item) => ArticleModel.fromJson(item as Map<String, dynamic>))
+                .toList();
+          }
+          return <ArticleModel>[];
+        },
+      );
 
-    // Guard: kullanıcı bu sürede farklı bir şey yazdıysa iptal et
-    if (q != query.value.trim()) {
-      isSearching.value = false;
-      return;
+      // Guard: kullanıcı bu sırada farklı bir şey yazdıysa eski isteği yoksay
+      if (q != query.value.trim()) return;
+
+      if (envelope.success && envelope.data != null) {
+        articleResults.assignAll(envelope.data!);
+      } else {
+        articleResults.clear();
+      }
+    } catch (e) {
+      debugPrint('❌ Arama API Hatası: $e');
+      // Hata durumunda mock veriye düşerek akışı koruyalım
+      articleResults.assignAll(
+        ArticleModel.mockFeed()
+            .where((a) =>
+                a.title.toLowerCase().contains(q.toLowerCase()) ||
+                (a.subtitle?.toLowerCase().contains(q.toLowerCase()) ?? false))
+            .toList(),
+      );
     }
 
+    // Yazar ve etiket araması için yerel mock eşleşmeleri yapalım
     final lower = q.toLowerCase();
-
-    articleResults.assignAll(
-      ArticleModel.mockFeed()
-          .where(
-            (a) =>
-                a.title.toLowerCase().contains(lower) ||
-                (a.subtitle?.toLowerCase().contains(lower) ?? false) ||
-                (a.tag?.toLowerCase().contains(lower) ?? false),
-          )
-          .toList(),
-    );
-
     const authors = [
       {'id': 'a1', 'initials': 'AY', 'name': 'Ahmet Yılmaz', 'articles': '24'},
       {'id': 'a2', 'initials': 'EK', 'name': 'Elif Kaya', 'articles': '18'},
       {'id': 'a3', 'initials': 'MÖ', 'name': 'Mert Öztürk', 'articles': '31'},
     ];
+    
     authorResults.assignAll(
       authors.where((a) => a['name']!.toLowerCase().contains(lower)).toList(),
     );

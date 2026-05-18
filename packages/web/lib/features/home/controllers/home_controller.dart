@@ -142,11 +142,16 @@ class HomeController extends GetxController {
 
   // ── Actions ───────────────────────────────────────────────────────────────
 
-  void switchTab(FeedTab tab) => currentTab.value = tab;
+  void switchTab(FeedTab tab) {
+    currentTab.value = tab;
+    if (Get.currentRoute != '/home' && Get.currentRoute != '/') {
+      Get.offAllNamed('/home');
+    }
+  }
 
   /// Tag chip'e tıklandığında — slug ile navigasyon yapılır, display name değil.
   void onTagTapped(TagModel tag) {
-    Get.toNamed('/tags/${tag.slug}', arguments: tag);
+    Get.toNamed('/tag/${tag.slug}', arguments: tag);
   }
 
   Future<void> toggleBookmark(String articleId) async {

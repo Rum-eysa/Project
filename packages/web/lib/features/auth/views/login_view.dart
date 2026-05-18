@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../controllers/auth_controller.dart';
 import '../views/_auth_shared_widgets.dart';
-import 'register_view.dart';
-import 'forgot_password_view.dart';
 
 class LoginView extends GetView<AuthController> {
   const LoginView({super.key});
@@ -51,7 +49,7 @@ class LoginView extends GetView<AuthController> {
             Align(
               alignment: Alignment.centerRight,
               child: GestureDetector(
-                onTap: () => Get.to(() => const ForgotPasswordView()),
+                onTap: () => Get.toNamed('/forgot-password'),
                 child: const Text(
                   'Şifremi unuttum',
                   style: TextStyle(
@@ -81,12 +79,39 @@ class LoginView extends GetView<AuthController> {
             const AuthDivider(),
             const SizedBox(height: 22),
             Obx(
-              () => ElevatedButton.icon(
-                icon: const Icon(Icons.language),
-                label: const Text('Google ile giriş'),
-                style: ElevatedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(50),
-                  padding: const EdgeInsets.symmetric(vertical: 14),
+              () => OutlinedButton.icon(
+                icon: Container(
+                  width: 24,
+                  height: 24,
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: const Text(
+                    'G',
+                    style: TextStyle(
+                      color: Colors.blue,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                      height: 1.1,
+                    ),
+                  ),
+                ),
+                label: const Text(
+                  'Google ile giriş yap',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFFF0EFF8),
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                  side: const BorderSide(color: Color(0xFF2A2A3A), width: 1.5),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 onPressed: controller.isLoading.value
                     ? null
@@ -103,7 +128,7 @@ class LoginView extends GetView<AuthController> {
                     style: TextStyle(color: Color(0xFF8B8A9B), fontSize: 14),
                   ),
                   TextButton(
-                    onPressed: () => Get.to(() => const RegisterView()),
+                    onPressed: () => Get.toNamed('/register'),
                     child: const Text(
                       'Kayıt Ol',
                       style: TextStyle(

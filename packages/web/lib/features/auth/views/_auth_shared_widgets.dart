@@ -1,6 +1,4 @@
-// Bu dosyayı lib/features/auth/views/ içindeki tüm view'lar kullanır.
-// Ayrı bir widgets/ klasörüne taşımak isterseniz import path'lerini güncelleyin.
-
+import 'dart:ui';
 import 'package:flutter/material.dart';
 
 class AuthPageScaffold extends StatelessWidget {
@@ -23,64 +21,146 @@ class AuthPageScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFF09090F),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: Container(
-                padding: const EdgeInsets.all(28),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF12121C),
-                  borderRadius: BorderRadius.circular(28),
-                  border: Border.all(color: const Color(0xFF2A2A3A), width: 1),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color.fromRGBO(0, 0, 0, 0.22),
-                      blurRadius: 32,
-                      offset: const Offset(0, 16),
-                    ),
+      body: Stack(
+        children: [
+          // Tüm ekranı kaplayan derin koyu gradyan (Bulanıklığın temel tonu)
+          Positioned.fill(
+            child: Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    Color(0xFF0B0720), // Derin koyu indigo
+                    Color(0xFF060918), // Derin koyu lacivert
+                    Color(0xFF0F071A), // Derin koyu mor
                   ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (showLogo) ...[
-                      const AppLogo(),
-                      const SizedBox(height: 28),
-                    ],
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        color: Color(0xFFF0EFF8),
-                        fontSize: 32,
-                        fontWeight: FontWeight.w700,
-                        height: 1.12,
-                        fontFamily: 'Georgia',
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        color: Color(0xFF8B8A9B),
-                        fontSize: 15,
-                        height: 1.6,
-                      ),
-                    ),
-                    const SizedBox(height: 30),
-                    child,
-                    if (footer != null) ...[
-                      const SizedBox(height: 24),
-                      footer!,
-                    ],
-                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
               ),
             ),
           ),
-        ),
+
+          // Arka plan dekoratif parlayan büyük renk küreleri (Tüm ekrana yayılmış)
+          Positioned(
+            top: -150,
+            left: -150,
+            child: Container(
+              width: 500,
+              height: 500,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: const Color(0xFF6C63FF).withValues(alpha: 0.26),
+              ),
+            ),
+          ),
+          Positioned(
+            bottom: -150,
+            right: -150,
+            child: Container(
+              width: 500,
+              height: 500,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: const Color(0xFF8B85FF).withValues(alpha: 0.18),
+              ),
+            ),
+          ),
+          Positioned(
+            top: MediaQuery.of(context).size.height * 0.25,
+            right: -120,
+            child: Container(
+              width: 400,
+              height: 400,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: const Color(0xFFFF5C72).withValues(alpha: 0.08),
+              ),
+            ),
+          ),
+          Positioned(
+            bottom: MediaQuery.of(context).size.height * 0.15,
+            left: -120,
+            child: Container(
+              width: 400,
+              height: 400,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: const Color(0xFF00F2FE).withValues(alpha: 0.08), // Parlak cyan
+              ),
+            ),
+          ),
+
+          // İpeksi Bulanıklık Filtresi (Tüm arka planı harmanlayıp pürüzsüz cam arka plan yapar)
+          Positioned.fill(
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 130, sigmaY: 130),
+              child: Container(
+                color: Colors.black.withValues(alpha: 0.25), // Karartma overlay
+              ),
+            ),
+          ),
+
+          // Ana İçerik
+          SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: Container(
+                    padding: const EdgeInsets.all(28),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF12121C).withValues(alpha: 0.85), // Yarı saydam cam efekti
+                      borderRadius: BorderRadius.circular(28),
+                      border: Border.all(color: const Color(0xFF2A2A3A).withValues(alpha: 0.6), width: 1.5),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color.fromRGBO(0, 0, 0, 0.35),
+                          blurRadius: 40,
+                          offset: const Offset(0, 20),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (showLogo) ...[
+                          const AppLogo(),
+                          const SizedBox(height: 28),
+                        ],
+                        Text(
+                          title,
+                          style: const TextStyle(
+                            color: Color(0xFFF0EFF8),
+                            fontSize: 32,
+                            fontWeight: FontWeight.w700,
+                            height: 1.12,
+                            fontFamily: 'Georgia',
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          subtitle,
+                          style: const TextStyle(
+                            color: Color(0xFF8B8A9B),
+                            fontSize: 15,
+                            height: 1.6,
+                          ),
+                        ),
+                        const SizedBox(height: 30),
+                        child,
+                        if (footer != null) ...[
+                          const SizedBox(height: 24),
+                          footer!,
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

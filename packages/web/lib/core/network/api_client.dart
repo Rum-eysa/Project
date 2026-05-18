@@ -31,24 +31,60 @@ class ApiClient {
   Future<dio.Response<T>> get<T>(
     String path, {
     Map<String, dynamic>? queryParameters,
+    bool showError = true,
   }) async {
-    return _dio.get(path, queryParameters: queryParameters);
+    return _dio.get(
+      path,
+      queryParameters: queryParameters,
+      options: dio.Options(extra: {'showError': showError}),
+    );
   }
 
   Future<dio.Response<T>> post<T>(
     String path, {
     dynamic data,
     Map<String, dynamic>? queryParameters,
+    bool showError = true,
   }) async {
-    return _dio.post(path, data: data, queryParameters: queryParameters);
+    return _dio.post(
+      path,
+      data: data,
+      queryParameters: queryParameters,
+      options: dio.Options(extra: {'showError': showError}),
+    );
   }
 
-  Future<dio.Response<T>> patch<T>(String path, {dynamic data}) async {
-    return _dio.patch(path, data: data);
+  Future<dio.Response<T>> put<T>(
+    String path, {
+    dynamic data,
+    Map<String, dynamic>? queryParameters,
+    bool showError = true,
+  }) async {
+    return _dio.put(
+      path,
+      data: data,
+      queryParameters: queryParameters,
+      options: dio.Options(extra: {'showError': showError}),
+    );
   }
 
-  Future<dio.Response<T>> delete<T>(String path) async {
-    return _dio.delete(path);
+  Future<dio.Response<T>> patch<T>(
+    String path, {
+    dynamic data,
+    bool showError = true,
+  }) async {
+    return _dio.patch(
+      path,
+      data: data,
+      options: dio.Options(extra: {'showError': showError}),
+    );
+  }
+
+  Future<dio.Response<T>> delete<T>(String path, {bool showError = true}) async {
+    return _dio.delete(
+      path,
+      options: dio.Options(extra: {'showError': showError}),
+    );
   }
 
   void setAuthToken(String token) {
@@ -100,13 +136,17 @@ class AuthInterceptor extends dio.Interceptor {
             final options = err.requestOptions;
             options.headers['Authorization'] = 'Bearer ${data['access_token']}';
 
-            final newResponse = await dio.Dio().request(
+            final retryClient = dio.Dio(
+              dio.BaseOptions(baseUrl: AppConfig.apiBaseUrl),
+            );
+            final newResponse = await retryClient.request(
               options.path,
               options: dio.Options(
                 method: options.method,
                 headers: options.headers,
               ),
               data: options.data,
+              queryParameters: options.queryParameters,
             );
 
             return handler.resolve(newResponse);
@@ -127,7 +167,8 @@ class ErrorInterceptor extends dio.Interceptor {
     dio.DioException err,
     dio.ErrorInterceptorHandler handler,
   ) async {
-    if (err.response?.statusCode != 401) {
+    final shouldShow = err.requestOptions.extra['showError'] != false;
+    if (shouldShow && err.response?.statusCode != 401) {
       final errorMsg = _getErrorMessage(err);
       Get.snackbar(
         'Hata',
@@ -143,6 +184,18 @@ class ErrorInterceptor extends dio.Interceptor {
   String _getErrorMessage(dio.DioException error) {
     final response = error.response;
     final data = response?.data;
+
+    if (error.type == dio.DioExceptionType.connectionError ||
+        error.type == dio.DioExceptionType.connectionTimeout ||
+        error.type == dio.DioExceptionType.receiveTimeout ||
+        error.type == dio.DioExceptionType.sendTimeout) {
+      return 'API sunucusuna ulaşılamıyor. Backend çalışıyor mu ve ${AppConfig.apiBaseUrl} adresi doğru mu kontrol edin.';
+    }
+
+    if (error.type == dio.DioExceptionType.unknown &&
+        (error.message?.contains('XMLHttpRequest') ?? false)) {
+      return 'Tarayıcı API isteğini engelledi. Backend/CORS ayarlarını ve ${AppConfig.apiBaseUrl} adresini kontrol edin.';
+    }
 
     if (data is Map<String, dynamic>) {
       if (data['error'] is Map && data['error']['message'] is String) {
