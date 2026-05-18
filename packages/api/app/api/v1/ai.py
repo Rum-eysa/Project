@@ -72,11 +72,18 @@ async def ai_assist(
             "Sadece yeniden yazılmış metni dön, herhangi bir açıklama veya giriş ekleme:\n\n"
             f"[METİN]\n{text}"
         )
+    elif action == "summarize_subtitle":
+        prompt = (
+            "Aşağıdaki makale/yazı metnini en fazla 160 karakter olacak şekilde, okuyucunun ilgisini çekecek kısa bir özet/alt başlık (subtitle) olarak özetle. "
+            "Kesinlikle 160 karakter sınırını aşma. Herhangi bir açıklama, giriş, tırnak işareti, 'Alt Başlık:' veya 'Özet:' gibi ibareler ekleme. "
+            "Sadece doğrudan alt başlık olarak kullanılacak tek cümlelik özet metnini döndür:\n\n"
+            f"[METİN]\n{text}"
+        )
     else:
         raise AppException(
             status_code=400,
             error_code="INVALID_ACTION",
-            message=f"Geçersiz AI aksiyonu: {action}. Geçerli aksiyonlar: suggest_title, continue_writing, shorten, change_tone"
+            message=f"Geçersiz AI aksiyonu: {action}. Geçerli aksiyonlar: suggest_title, continue_writing, shorten, change_tone, summarize_subtitle"
         )
 
     # Call Gemini 2.5 Flash API

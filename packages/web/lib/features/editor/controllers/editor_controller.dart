@@ -318,6 +318,49 @@ class EditorController extends GetxController {
 
   // ── AI Assistant Helper Methods ───────────────────────────────────────────
 
+  /// US-029: Makale içeriğine göre otomatik en fazla 160 karakterlik özet/alt başlık üretir
+  Future<String?> generateSubtitleFromAi(String contentText) async {
+    if (contentText.trim().isEmpty) {
+      Get.snackbar('Uyarı', 'Lütfen önce makale içeriğini doldurun.');
+      return null;
+    }
+
+    try {
+      isAiLoading.value = true;
+      final response = await _api.post(ApiEndpoints.aiAssist, data: {
+        'action': 'summarize_subtitle',
+        'text': contentText,
+      });
+
+      final envelope = ResponseEnvelope<Map<String, dynamic>>.fromJson(
+        response.data,
+        (json) => json as Map<String, dynamic>,
+      );
+
+      if (envelope.success && envelope.data != null) {
+        return envelope.data!['result'] as String? ?? '';
+      } else {
+        Get.snackbar(
+          'Hata',
+          envelope.error?.message ?? 'Özet üretilemedi.',
+          backgroundColor: Colors.red.withValues(alpha: 0.1),
+          colorText: Colors.red,
+        );
+      }
+    } catch (e) {
+      debugPrint('❌ generateSubtitleFromAi error: $e');
+      Get.snackbar(
+        'Hata',
+        'Özet üretilirken bir hata oluştu.',
+        backgroundColor: Colors.red.withValues(alpha: 0.1),
+        colorText: Colors.red,
+      );
+    } finally {
+      isAiLoading.value = false;
+    }
+    return null;
+  }
+
   /// Editördeki seçili metni al
   String getSelectedText() {
     final sel = contentCtrl.selection;

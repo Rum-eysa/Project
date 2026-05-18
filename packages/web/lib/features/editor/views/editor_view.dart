@@ -283,6 +283,102 @@ class _EditorViewState extends State<EditorView>
     }
   }
 
+  // US-029: AI ile otomatik en fazla 160 karakterlik özet / alt başlık oluşturma dialogu
+  Future<void> _showAiSubtitleDialog(BuildContext context) async {
+    final articleContent = _ctrl.contentCtrl.text.trim();
+    if (articleContent.isEmpty) {
+      Get.snackbar('Uyarı', 'Lütfen önce makale içeriğini yazın.');
+      return;
+    }
+
+    final suggested = await _ctrl.generateSubtitleFromAi(articleContent);
+    if (suggested == null || !context.mounted) return;
+
+    final editCtrl = TextEditingController(text: suggested);
+    final charCount = suggested.length.obs;
+
+    editCtrl.addListener(() {
+      charCount.value = editCtrl.text.length;
+    });
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.auto_awesome, color: Colors.deepPurple),
+            SizedBox(width: 8),
+            Text('AI Alt Başlık Önerisi'),
+          ],
+        ),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Makalenizin içeriği analiz edildi ve en fazla 160 karakter olacak şekilde aşağıdaki özet üretildi. Onaylamadan önce dilediğiniz gibi düzenleyebilirsiniz:',
+                style: TextStyle(fontSize: 13, height: 1.4),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: editCtrl,
+                maxLines: 3,
+                maxLength: 200,
+                style: const TextStyle(fontSize: 14),
+                decoration: InputDecoration(
+                  labelText: 'Alt Başlık / Kısa Özet',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Obx(() {
+                final count = charCount.value;
+                final isOverLimit = count > 160;
+                return Align(
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    '$count / 160 karakter',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: isOverLimit ? Colors.red : Colors.grey,
+                      fontWeight: isOverLimit ? FontWeight.bold : FontWeight.normal,
+                    ),
+                  ),
+                );
+              }),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Vazgeç'),
+          ),
+          Obx(() {
+            final over = charCount.value > 160;
+            return FilledButton(
+              onPressed: over
+                  ? null
+                  : () {
+                      _ctrl.subtitleCtrl.text = editCtrl.text.trim();
+                      Navigator.pop(ctx);
+                      Get.snackbar('Başarılı', 'Özet alt başlık olarak uygulandı!');
+                    },
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.deepPurple,
+              ),
+              child: const Text('Onayla ve Uygula'),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
   // ── İçerik: Düzenleme sekmesi ─────────────────────────────────────────────
 
   Widget _editTab(BuildContext context) {
@@ -304,16 +400,51 @@ class _EditorViewState extends State<EditorView>
           ),
         ),
 
-        // Alt başlık
-        TextField(
-          controller: _ctrl.subtitleCtrl,
-          style: Theme.of(context).textTheme.titleMedium,
-          decoration: const InputDecoration(
-            hintText: 'Kısa özet (isteğe bağlı)',
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-          ),
+        // Alt başlık (US-029: Otomatik Özet & Subtitle Üretimi)
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _ctrl.subtitleCtrl,
+                style: Theme.of(context).textTheme.titleMedium,
+                decoration: const InputDecoration(
+                  hintText: 'Kısa özet / Alt başlık (isteğe bağlı)',
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                ),
+              ),
+            ),
+            Obx(() {
+              final loading = _ctrl.isAiLoading.value;
+              return TextButton.icon(
+                onPressed: loading ? null : () => _showAiSubtitleDialog(context),
+                icon: loading
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.deepPurple,
+                        ),
+                      )
+                    : const Icon(Icons.auto_awesome, size: 16, color: Colors.deepPurple),
+                label: const Text(
+                  'AI ile Özetle',
+                  style: TextStyle(
+                    color: Colors.deepPurple,
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                ),
+              );
+            }),
+          ],
         ),
 
         const SizedBox(height: 12),
