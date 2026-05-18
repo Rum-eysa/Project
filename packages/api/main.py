@@ -31,6 +31,16 @@ async def lifespan(app: FastAPI):
                 ruleset TEXT NOT NULL
             );
         """))
+        await conn.execute(text("""
+            CREATE TABLE IF NOT EXISTS reports (
+                id VARCHAR(36) PRIMARY KEY,
+                article_id VARCHAR(36) REFERENCES articles(id) ON DELETE CASCADE,
+                user_id VARCHAR(36) REFERENCES users(id) ON DELETE CASCADE,
+                reason TEXT NOT NULL,
+                status VARCHAR(50) DEFAULT 'pending' NOT NULL,
+                created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+            );
+        """))
     yield
     await engine.dispose()
 

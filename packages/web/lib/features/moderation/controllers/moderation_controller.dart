@@ -4,6 +4,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/response_envelope.dart';
 import '../models/moderation_queue_item.dart';
+import '../models/report_queue_item.dart';
 
 class ModerationController extends GetxController {
   final _api = ApiClient();
@@ -12,6 +13,11 @@ class ModerationController extends GetxController {
   final isLoadingRuleset = false.obs;
   final isSavingRuleset = false.obs;
   final isRemoderating = false.obs;
+
+  // Rapor Kuyruğu State (US-025)
+  final isLoadingReports = false.obs;
+  final isTakingAction = false.obs;
+  final reports = <ReportQueueItem>[].obs;
 
   final queue = <ModerationQueueItem>[].obs;
   final rulesetText = ''.obs;
@@ -23,6 +29,7 @@ class ModerationController extends GetxController {
     super.onInit();
     fetchRuleset();
     fetchQueue();
+    fetchReports();
   }
 
   @override
@@ -55,12 +62,6 @@ class ModerationController extends GetxController {
       }
     } catch (e) {
       debugPrint('❌ fetchQueue error: $e');
-      Get.snackbar(
-        'Hata',
-        'Sunucuyla iletişim kurulurken bir hata oluştu.',
-        backgroundColor: Colors.red.withValues(alpha: 0.1),
-        colorText: Colors.red,
-      );
     } finally {
       isLoadingQueue.value = false;
     }
@@ -123,7 +124,6 @@ class ModerationController extends GetxController {
           backgroundColor: Colors.green.withValues(alpha: 0.1),
           colorText: Colors.green,
         );
-        // Kural seti değişince sırayı yenileyelim
         fetchQueue();
       } else {
         Get.snackbar(
@@ -164,6 +164,7 @@ class ModerationController extends GetxController {
           colorText: Colors.green,
         );
         fetchQueue();
+        fetchReports(); // Rapor sırasını da güncelle
       } else {
         Get.snackbar(
           'Hata',
@@ -182,6 +183,130 @@ class ModerationController extends GetxController {
       );
     } finally {
       isRemoderating.value = false;
+    }
+  }
+
+  // ── US-025: İçerik Raporlama & Rapor Yönetim Metotları ─────────────────────
+
+  Future<void> fetchReports() async {
+    try {
+      isLoadingReports.value = true;
+      final response = await _api.get(ApiEndpoints.moderationReports);
+
+      final envelope = ResponseEnvelope<List<dynamic>>.fromJson(
+        response.data,
+        (json) => json as List<dynamic>,
+      );
+
+      if (envelope.success && envelope.data != null) {
+        reports.value = envelope.data!
+            .map((item) => ReportQueueItem.fromJson(item as Map<String, dynamic>))
+            .toList();
+      } else {
+        Get.snackbar(
+          'Hata',
+          envelope.error?.message ?? 'Rapor kuyruğu alınamadı.',
+          backgroundColor: Colors.red.withValues(alpha: 0.1),
+          colorText: Colors.red,
+        );
+      }
+    } catch (e) {
+      debugPrint('❌ fetchReports error: $e');
+    } finally {
+      isLoadingReports.value = false;
+    }
+  }
+
+  Future<bool> reportArticle(String articleId, String reason) async {
+    if (reason.trim().isEmpty) {
+      Get.snackbar('Uyarı', 'Raporlama gerekçesi boş bırakılamaz.');
+      return false;
+    }
+
+    try {
+      final response = await _api.post(
+        ApiEndpoints.reportArticle(articleId),
+        data: {'reason': reason},
+      );
+
+      final envelope = ResponseEnvelope<Map<String, dynamic>>.fromJson(
+        response.data,
+        (json) => json as Map<String, dynamic>,
+      );
+
+      if (envelope.success) {
+        Get.snackbar(
+          'Bildirim Alındı',
+          envelope.data?['message'] ?? 'İçerik başarıyla rapor edildi.',
+          backgroundColor: Colors.green.withValues(alpha: 0.1),
+          colorText: Colors.green,
+        );
+        fetchReports(); // Rapor listesini yenile
+        return true;
+      } else {
+        Get.snackbar(
+          'Hata',
+          envelope.error?.message ?? 'İçerik raporlanamadı.',
+          backgroundColor: Colors.red.withValues(alpha: 0.1),
+          colorText: Colors.red,
+        );
+        return false;
+      }
+    } catch (e) {
+      debugPrint('❌ reportArticle error: $e');
+      Get.snackbar(
+        'Hata',
+        'Rapor gönderilirken bir hata oluştu.',
+        backgroundColor: Colors.red.withValues(alpha: 0.1),
+        colorText: Colors.red,
+      );
+      return false;
+    }
+  }
+
+  Future<void> takeReportAction(String reportId, String action, {String? warningMessage}) async {
+    try {
+      isTakingAction.value = true;
+      final response = await _api.post(
+        ApiEndpoints.takeReportAction(reportId),
+        data: {
+          'action': action,
+          'warning_message': warningMessage,
+        },
+      );
+
+      final envelope = ResponseEnvelope<Map<String, dynamic>>.fromJson(
+        response.data,
+        (json) => json as Map<String, dynamic>,
+      );
+
+      if (envelope.success) {
+        Get.snackbar(
+          'Aksiyon Alındı',
+          envelope.data?['message'] ?? 'Moderasyon işlemi başarıyla uygulandı.',
+          backgroundColor: Colors.green.withValues(alpha: 0.1),
+          colorText: Colors.green,
+        );
+        fetchReports(); // Kuyrukları yenile
+        fetchQueue();
+      } else {
+        Get.snackbar(
+          'Hata',
+          envelope.error?.message ?? 'İşlem gerçekleştirilemedi.',
+          backgroundColor: Colors.red.withValues(alpha: 0.1),
+          colorText: Colors.red,
+        );
+      }
+    } catch (e) {
+      debugPrint('❌ takeReportAction error: $e');
+      Get.snackbar(
+        'Hata',
+        'İşlem sırasında bir sunucu hatası oluştu.',
+        backgroundColor: Colors.red.withValues(alpha: 0.1),
+        colorText: Colors.red,
+      );
+    } finally {
+      isTakingAction.value = false;
     }
   }
 }

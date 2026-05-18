@@ -177,3 +177,37 @@ async def unfollow_author(
         follower_id=current_user.id, following_id=author_id
     )
     return ok(result)
+
+
+# ── US-025: İçerik Raporlama (Content Reporting) ─────────────────────────────
+
+from app.schemas.ai import ReportRequest
+from app.models.report import Report
+import uuid
+
+@router.post(
+    "/{article_id}/report",
+    response_model=ResponseEnvelope[dict],
+    summary="US-025 — İçeriği rapor et",
+)
+async def report_article(
+    article_id: str,
+    body: ReportRequest,
+    current_user: CurrentUser,
+    db: DBSession,
+):
+    svc = ArticleService(db)
+    article = await svc.get_by_id(article_id)
+    if not article:
+        raise NotFoundException("Makale", article_id)
+
+    report = Report(
+        id=str(uuid.uuid4()),
+        article_id=article_id,
+        user_id=current_user.id,
+        reason=body.reason,
+        status="pending"
+    )
+    db.add(report)
+    await db.commit()
+    return ok({"message": "İçerik başarıyla rapor edildi. Teşekkür ederiz."})

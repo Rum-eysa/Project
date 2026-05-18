@@ -231,3 +231,123 @@ async def remoderate_article(
             error_code="MODERATION_FAILED",
             message="Yeniden değerlendirme başarısız oldu."
         )
+
+
+# ── US-025: Admin Moderasyon Rapor Yönetimi Endpoints ────────────────────────
+
+from app.models.report import Report
+from app.models.notification import Notification
+from app.schemas.ai import ReportQueueItem
+from pydantic import BaseModel
+
+class ReportActionRequest(BaseModel):
+    action: str  # remove, warn, dismiss
+    warning_message: Optional[str] = None
+
+@router.get(
+    "/moderation/reports",
+    response_model=ResponseEnvelope[list[ReportQueueItem]],
+    summary="Tüm kullanıcı raporlarını döner (Bekleyenler öncelikli)",
+)
+async def get_moderation_reports(
+    current_user: CurrentUser,
+    db: DBSession,
+):
+    # Raporları bekleyenler önce gelecek ve en yeni en üstte olacak şekilde getir
+    r = await db.execute(
+        select(Report)
+        .options(
+            selectinload(Report.article).selectinload(Article.author),
+            selectinload(Report.user)
+        )
+        .order_by(
+            # pending olanlar başa
+            Report.status == "resolved",
+            Report.status == "dismissed",
+            Report.created_at.desc()
+        )
+    )
+    reports = r.scalars().all()
+
+    queue_items = []
+    for rep in reports:
+        a = rep.article
+        if not a:
+            continue
+        
+        queue_items.append(
+            ReportQueueItem(
+                id=rep.id,
+                article_id=rep.article_id,
+                article_title=a.title,
+                author_name=a.author.display_name or a.author.username,
+                reporter_name=rep.user.display_name or rep.user.username,
+                reason=rep.reason,
+                status=rep.status,
+                created_at=rep.created_at.isoformat(),
+                moderation_score=a.moderation_score,
+                moderation_status=a.moderation_status,
+                moderation_reason=a.moderation_reason,
+            )
+        )
+    return ok(queue_items)
+
+
+@router.post(
+    "/moderation/reports/{report_id}/action",
+    response_model=ResponseEnvelope[dict],
+    summary="Raporlanan içerik için kaldırma, uyarı veya iptal aksiyonu alır",
+)
+async def take_report_action(
+    report_id: str,
+    body: ReportActionRequest,
+    current_user: CurrentUser,
+    db: DBSession,
+):
+    r = await db.execute(
+        select(Report)
+        .where(Report.id == report_id)
+        .options(selectinload(Report.article))
+    )
+    report = r.scalar_one_or_none()
+    if not report:
+        raise AppException(status_code=404, error_code="REPORT_NOT_FOUND", message="Rapor bulunamadı.")
+
+    article = report.article
+    if not article:
+        raise AppException(status_code=404, error_code="ARTICLE_NOT_FOUND", message="Raporlanan makale bulunamadı.")
+
+    action = body.action.lower()
+
+    if action == "remove":
+        # Makaleyi arşivle/kaldır
+        article.status = ArticleStatus.ARCHIVED
+        report.status = "resolved"
+        await db.commit()
+        return ok({"message": "İçerik başarıyla yayından kaldırıldı (arşivlendi)."})
+
+    elif action == "warn":
+        # Yazara uyarı bildirimi gönder
+        warning_text = body.warning_message or f"Yayınladığınız '{article.title}' başlıklı makaleniz topluluk kurallarımızı ihlal ettiği gerekçesiyle raporlanmıştır. Lütfen içeriğinizi düzenleyin."
+        
+        notification = Notification(
+            id=str(uuid.uuid4()),
+            user_id=article.author_id,
+            type="warning",
+            title="İçerik Moderasyon Uyarısı ⚠️",
+            message=warning_text,
+            related_article_id=article.id
+        )
+        db.add(notification)
+        report.status = "resolved"
+        await db.commit()
+        return ok({"message": "Yazara moderasyon uyarısı başarıyla iletildi."})
+
+    elif action == "dismiss":
+        # Raporu iptal et/yoksay
+        report.status = "dismissed"
+        await db.commit()
+        return ok({"message": "Rapor başarıyla reddedildi ve iptal edildi."})
+
+    else:
+        raise AppException(status_code=400, error_code="INVALID_ACTION", message="Geçersiz moderasyon aksiyonu.")

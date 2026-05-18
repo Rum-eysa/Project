@@ -22,6 +22,7 @@ import '../../../core/widgets/app_colors_ext.dart';
 import '../../auth/controllers/auth_controller.dart';
 import '../../editor/controllers/editor_controller.dart';
 import 'comments_sheet.dart';
+import '../../moderation/controllers/moderation_controller.dart';
 
 class ArticleDetailView extends StatefulWidget {
   const ArticleDetailView({super.key, required this.article});
@@ -158,6 +159,64 @@ class _ArticleDetailViewState extends State<ArticleDetailView> {
     Get.toNamed('/editor');
   }
 
+  void _showReportDialog() {
+    final reasonCtrl = TextEditingController();
+    Get.dialog(
+      AlertDialog(
+        title: Row(
+          children: const [
+            Icon(Icons.report_problem_outlined, color: Colors.red),
+            SizedBox(width: 8),
+            Text('İçeriği Rapor Et'),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Bu içeriğin topluluk kurallarımızı ihlal ettiğini düşünüyorsanız, lütfen gerekçenizi belirtin. Yönetici ekibimiz inceleyecektir.',
+              style: TextStyle(fontSize: 12, height: 1.4),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: reasonCtrl,
+              maxLines: 3,
+              decoration: InputDecoration(
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                hintText: 'Raporlama nedeninizi giriniz...',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Get.back(),
+            child: const Text('İptal'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              if (reasonCtrl.text.trim().isEmpty) {
+                Get.snackbar('Hata', 'Lütfen bir raporlama gerekçesi giriniz.');
+                return;
+              }
+              Get.back();
+              final modCtrl = Get.isRegistered<ModerationController>()
+                  ? Get.find<ModerationController>()
+                  : Get.put(ModerationController());
+              await modCtrl.reportArticle(_article.id, reasonCtrl.text);
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Rapor Et'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _showMoreActions() {
     final isAuthor = Get.isRegistered<AuthController>() &&
         Get.find<AuthController>().currentUser.value?.id == _article.author.id;
@@ -192,6 +251,15 @@ class _ArticleDetailViewState extends State<ArticleDetailView> {
                   _toggleBookmark();
                 },
               ),
+              if (!isAuthor)
+                ListTile(
+                  leading: const Icon(Icons.report_outlined, color: Colors.red),
+                  title: const Text('İçeriği Rapor Et', style: TextStyle(color: Colors.red)),
+                  onTap: () {
+                    Get.back();
+                    _showReportDialog();
+                  },
+                ),
             ],
           ),
         ),

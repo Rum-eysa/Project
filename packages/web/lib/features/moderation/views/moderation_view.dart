@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../controllers/moderation_controller.dart';
 import '../models/moderation_queue_item.dart';
+import '../models/report_queue_item.dart';
 
 class ModerationView extends StatefulWidget {
   const ModerationView({super.key});
@@ -17,7 +18,7 @@ class _ModerationViewState extends State<ModerationView> with SingleTickerProvid
   @override
   void initState() {
     super.initState();
-    _tabCtrl = TabController(length: 2, vsync: this);
+    _tabCtrl = TabController(length: 3, vsync: this);
   }
 
   @override
@@ -38,21 +39,21 @@ class _ModerationViewState extends State<ModerationView> with SingleTickerProvid
               // Header
               Row(
                 children: [
-                  const Icon(Icons.shield_outlined, size: 32, color: Colors.deepPurple),
+                  const Icon(Icons.shield_rounded, size: 32, color: Colors.deepPurple),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'AI Destekli İçerik Moderasyonu',
+                          'Moderasyon ve Rapor Yönetim Paneli',
                           style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                                 fontWeight: FontWeight.bold,
                                 letterSpacing: -0.5,
                               ),
                         ),
                         Text(
-                          'Admin Moderasyon Paneli — US-032',
+                          'Sistem ve Topluluk Moderasyonu — US-025 & US-032',
                           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                 color: Theme.of(context).hintColor,
                               ),
@@ -64,6 +65,7 @@ class _ModerationViewState extends State<ModerationView> with SingleTickerProvid
                     onPressed: () {
                       _ctrl.fetchQueue();
                       _ctrl.fetchRuleset();
+                      _ctrl.fetchReports();
                     },
                     icon: const Icon(Icons.refresh_rounded),
                     tooltip: 'Yenile',
@@ -90,12 +92,16 @@ class _ModerationViewState extends State<ModerationView> with SingleTickerProvid
                   labelStyle: const TextStyle(fontWeight: FontWeight.bold),
                   tabs: const [
                     Tab(
-                      icon: Icon(Icons.queue_play_next_rounded, size: 20),
-                      text: 'Moderasyon Kuyruğu',
+                      icon: Icon(Icons.report_gmailerrorred_rounded, size: 20),
+                      text: 'Kullanıcı Raporları',
                     ),
                     Tab(
-                      icon: Icon(Icons.rule_folder_outlined, size: 20),
-                      text: 'Kural Seti Ayarları',
+                      icon: Icon(Icons.psychology_alt_rounded, size: 20),
+                      text: 'AI Filtreleme Sırası',
+                    ),
+                    Tab(
+                      icon: Icon(Icons.tune_rounded, size: 20),
+                      text: 'Moderasyon Kuralları',
                     ),
                   ],
                 ),
@@ -107,6 +113,7 @@ class _ModerationViewState extends State<ModerationView> with SingleTickerProvid
                 child: TabBarView(
                   controller: _tabCtrl,
                   children: [
+                    _buildReportsTab(),
                     _buildQueueTab(),
                     _buildRulesetTab(),
                   ],
@@ -118,6 +125,298 @@ class _ModerationViewState extends State<ModerationView> with SingleTickerProvid
       ),
     );
   }
+
+  // ── US-025: Kullanıcı Raporları Sekmesi ──────────────────────────────────────
+
+  Widget _buildReportsTab() {
+    return Obx(() {
+      if (_ctrl.isLoadingReports.value) {
+        return const Center(
+          child: CircularProgressIndicator(color: Colors.deepPurple),
+        );
+      }
+
+      if (_ctrl.reports.isEmpty) {
+        return Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.assignment_turned_in_outlined, size: 64, color: Colors.green.shade400),
+              const SizedBox(height: 16),
+              Text(
+                'Tüm Raporlar Çözüldü!',
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              const Text('Kullanıcılar tarafından raporlanmış herhangi bir içerik bulunmuyor.'),
+            ],
+          ),
+        );
+      }
+
+      return ListView.builder(
+        itemCount: _ctrl.reports.length,
+        padding: const EdgeInsets.only(bottom: 24),
+        itemBuilder: (ctx, idx) {
+          final item = _ctrl.reports[idx];
+          return _buildReportCard(item);
+        },
+      );
+    });
+  }
+
+  Widget _buildReportCard(ReportQueueItem item) {
+    final isPending = item.status == 'pending';
+    final isResolved = item.status == 'resolved';
+    final isDismissed = item.status == 'dismissed';
+
+    Color statusColor = Colors.grey;
+    IconData statusIcon = Icons.info_outline;
+    String statusLabel = item.status;
+
+    if (isPending) {
+      statusColor = Colors.orange.shade700;
+      statusIcon = Icons.pending_actions_rounded;
+      statusLabel = 'Bekliyor';
+    } else if (isResolved) {
+      statusColor = Colors.green.shade600;
+      statusIcon = Icons.task_alt_rounded;
+      statusLabel = 'Çözüldü';
+    } else if (isDismissed) {
+      statusColor = Colors.blueGrey;
+      statusIcon = Icons.cancel_outlined;
+      statusLabel = 'Yoksayıldı';
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isPending
+              ? statusColor.withValues(alpha: 0.4)
+              : Theme.of(context).dividerColor.withValues(alpha: 0.1),
+          width: isPending ? 1.5 : 1,
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(width: 6, color: statusColor),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Header Row
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(Icons.person_outline, size: 16, color: Colors.blueGrey),
+                              const SizedBox(width: 6),
+                              Text(
+                                '${item.reporterName} raporladı',
+                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Colors.blueGrey),
+                              ),
+                              const SizedBox(width: 8),
+                              const Icon(Icons.arrow_right_alt_rounded, size: 16, color: Colors.grey),
+                              const SizedBox(width: 8),
+                              Text(
+                                'Yazar: ${item.authorName}',
+                                style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor),
+                              ),
+                            ],
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: statusColor.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(statusIcon, size: 12, color: statusColor),
+                                const SizedBox(width: 4),
+                                Text(
+                                  statusLabel,
+                                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: statusColor),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+
+                      // Article Title
+                      Text(
+                        item.articleTitle,
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 12),
+
+                      // User reason
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.red.shade50.withValues(alpha: 0.3),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.red.shade100.withValues(alpha: 0.5)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Row(
+                              children: [
+                                Icon(Icons.report_problem_rounded, size: 14, color: Colors.red),
+                                SizedBox(width: 6),
+                                Text(
+                                  'Kullanıcı Rapor Gerekçesi:',
+                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.red),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              item.reason,
+                              style: const TextStyle(fontSize: 12, height: 1.4, color: Colors.black87),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+
+                      // Embedded Heuristics
+                      Row(
+                        children: [
+                          Icon(Icons.auto_awesome, size: 14, color: Colors.deepPurple.shade300),
+                          const SizedBox(width: 6),
+                          Text(
+                            'AI Risk Skoru: ${item.moderationScore.toStringAsFixed(1)}/100 (${item.moderationStatus.toUpperCase()})',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: item.moderationScore >= 50.0 ? Colors.red.shade700 : Colors.green.shade700,
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      if (isPending) ...[
+                        const SizedBox(height: 16),
+                        // Actions Row (Kaldırma/Uyarı/İptal)
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            // İptal (Dismiss)
+                            OutlinedButton.icon(
+                              onPressed: () => _ctrl.takeReportAction(item.id, 'dismiss'),
+                              icon: const Icon(Icons.close_rounded, size: 14),
+                              label: const Text('Raporu İptal Et'),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.blueGrey,
+                                side: const BorderSide(color: Colors.blueGrey),
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            // Uyarı (Warn)
+                            ElevatedButton.icon(
+                              onPressed: () => _showWarnAuthorDialog(item),
+                              icon: const Icon(Icons.warning_amber_rounded, size: 14),
+                              label: const Text('Yazarı Uyar'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.amber.shade700,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            // Kaldır (Remove)
+                            ElevatedButton.icon(
+                              onPressed: () => _ctrl.takeReportAction(item.id, 'remove'),
+                              icon: const Icon(Icons.delete_forever_rounded, size: 14),
+                              label: const Text('Yayından Kaldır'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.red.shade600,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              ),
+                            ),
+                          ],
+                        )
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showWarnAuthorDialog(ReportQueueItem item) {
+    final msgCtrl = TextEditingController(
+      text: "Yayınladığınız '${item.articleTitle}' başlıklı makaleniz topluluk kurallarımızı ihlal ettiği gerekçesiyle raporlanmıştır. Lütfen içeriğinizi düzenleyin."
+    );
+
+    Get.dialog(
+      AlertDialog(
+        title: Row(
+          children: const [
+            Icon(Icons.warning_amber_rounded, color: Colors.amber),
+            SizedBox(width: 8),
+            Text('Yazara Uyarı Gönder'),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Yazar (${item.authorName}) bu makale hakkında sistem uyarısı alacaktır. Göndermek istediğiniz uyarı metnini düzenleyebilirsiniz:',
+              style: const TextStyle(fontSize: 12, height: 1.4),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: msgCtrl,
+              maxLines: 4,
+              decoration: InputDecoration(
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                hintText: 'Uyarı mesajını buraya girin...',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Get.back(),
+            child: const Text('İptal'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Get.back();
+              _ctrl.takeReportAction(item.id, 'warn', warningMessage: msgCtrl.text);
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.amber.shade700, foregroundColor: Colors.white),
+            child: const Text('Uyarıyı İlet'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── Sekme 2: AI Moderasyon Kuyruğu ──────────────────────────────────────────
 
   Widget _buildQueueTab() {
     return Obx(() {
@@ -157,7 +456,6 @@ class _ModerationViewState extends State<ModerationView> with SingleTickerProvid
   }
 
   Widget _buildQueueCard(ModerationQueueItem item) {
-    // Risk score coloring & status
     final isFlagged = item.moderationScore >= 50.0;
     Color statusColor;
     IconData statusIcon;
@@ -188,14 +486,6 @@ class _ModerationViewState extends State<ModerationView> with SingleTickerProvid
               : Theme.of(context).dividerColor.withValues(alpha: 0.1),
           width: isFlagged ? 1.5 : 1,
         ),
-        boxShadow: [
-          if (isFlagged)
-            BoxShadow(
-              color: statusColor.withValues(alpha: 0.05),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            )
-        ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
@@ -203,7 +493,6 @@ class _ModerationViewState extends State<ModerationView> with SingleTickerProvid
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Risk Color Line
               Container(width: 6, color: statusColor),
               Expanded(
                 child: Padding(
@@ -211,7 +500,6 @@ class _ModerationViewState extends State<ModerationView> with SingleTickerProvid
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Top row: Author & Badge
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -258,17 +546,12 @@ class _ModerationViewState extends State<ModerationView> with SingleTickerProvid
                       ),
                       const SizedBox(height: 12),
 
-                      // Article Title
                       Text(
                         item.title,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 12),
 
-                      // Risk Meter
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -338,7 +621,6 @@ class _ModerationViewState extends State<ModerationView> with SingleTickerProvid
                         ),
                       ],
 
-                      // Actions Row
                       const SizedBox(height: 12),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.end,
@@ -383,6 +665,8 @@ class _ModerationViewState extends State<ModerationView> with SingleTickerProvid
       ),
     );
   }
+
+  // ── Sekme 3: Kural Seti Ayarları ────────────────────────────────────────────
 
   Widget _buildRulesetTab() {
     return Obx(() {
@@ -430,7 +714,6 @@ class _ModerationViewState extends State<ModerationView> with SingleTickerProvid
             ),
             const SizedBox(height: 20),
 
-            // Form
             const Text(
               'Aktif Sistem Moderasyon Promptu:',
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
@@ -451,7 +734,6 @@ class _ModerationViewState extends State<ModerationView> with SingleTickerProvid
             ),
             const SizedBox(height: 20),
 
-            // Submit Button
             Obx(() {
               final saving = _ctrl.isSavingRuleset.value;
               return FilledButton.icon(
