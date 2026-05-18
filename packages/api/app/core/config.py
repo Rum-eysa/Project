@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     ALLOWED_ORIGINS: List[str] = ["http://localhost:3000"]
     GOOGLE_CLIENT_ID: str | None = None
     GEMINI_API_KEY: str | None = None
+    GEMINI_MODEL: str = "gemini-2.5-flash"
+    GEMINI_API_URL: str = "https://generativelanguage.googleapis.com/v1beta"
 
     @field_validator("DEBUG", mode="before")
     @classmethod

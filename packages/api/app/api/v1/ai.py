@@ -1,4 +1,7 @@
 import httpx
+import logging
+
+logger = logging.getLogger("app.ai")
 from fastapi import APIRouter
 from app.api.dependencies import CurrentUser
 from app.core.config import settings
@@ -77,7 +80,7 @@ async def ai_assist(
         )
 
     # Call Gemini 2.5 Flash API
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={settings.GEMINI_API_KEY}"
+    url = f"{settings.GEMINI_API_URL}/models/{settings.GEMINI_MODEL}:generateContent?key={settings.GEMINI_API_KEY}"
     payload = {
         "contents": [{
             "parts": [{"text": prompt}]
@@ -89,7 +92,7 @@ async def ai_assist(
             response = await client.post(url, json=payload)
             
             if response.status_code != 200:
-                print(f"❌ Gemini API Error response: {response.status_code} - {response.text}", flush=True)
+                logger.error(f"Gemini API error response: {response.status_code} - {response.text}")
                 error_detail = response.text
                 raise AppException(
                     status_code=502,
