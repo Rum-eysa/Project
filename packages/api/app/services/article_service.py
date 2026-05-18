@@ -83,7 +83,17 @@ class ArticleService:
             await self.db.flush()
 
         # Iliskileri yukle
-        return await self._get_with_relations(article.id)
+        ret_article = await self._get_with_relations(article.id)
+        if schema.status == ArticleStatus.PUBLISHED:
+            try:
+                from app.services.moderation_service import ModerationService
+                mod_svc = ModerationService(self.db)
+                await mod_svc.moderate_article(article.id)
+                ret_article = await self._get_with_relations(article.id)
+            except Exception as e:
+                import logging
+                logging.getLogger("app.articles").error(f"Error in auto-moderation during create: {e}")
+        return ret_article
 
     # ── US-008: Guncelle ─────────────────────────────────────────────────────
 
@@ -123,7 +133,17 @@ class ArticleService:
                     self.db.add(ArticleTag(article_id=article.id, tag_id=tag.id))
                 await self.db.flush()
 
-        return await self._get_with_relations(article_id)
+        ret_article = await self._get_with_relations(article_id)
+        if ret_article.status == ArticleStatus.PUBLISHED:
+            try:
+                from app.services.moderation_service import ModerationService
+                mod_svc = ModerationService(self.db)
+                await mod_svc.moderate_article(article_id)
+                ret_article = await self._get_with_relations(article_id)
+            except Exception as e:
+                import logging
+                logging.getLogger("app.articles").error(f"Error in auto-moderation during update: {e}")
+        return ret_article
 
     # ── US-008: Sil ──────────────────────────────────────────────────────────
 
@@ -139,7 +159,17 @@ class ArticleService:
     # ── Okuma ────────────────────────────────────────────────────────────────
 
     async def get_by_id(self, article_id: str) -> Optional[Article]:
-        return await self._get_with_relations(article_id)
+        ret_article = await self._get_with_relations(article_id)
+        if ret_article.status == ArticleStatus.PUBLISHED:
+            try:
+                from app.services.moderation_service import ModerationService
+                mod_svc = ModerationService(self.db)
+                await mod_svc.moderate_article(article_id)
+                ret_article = await self._get_with_relations(article_id)
+            except Exception as e:
+                import logging
+                logging.getLogger("app.articles").error(f"Error in auto-moderation during update: {e}")
+        return ret_article
 
     async def get_by_slug(self, slug: str) -> Optional[Article]:
         r = await self.db.execute(

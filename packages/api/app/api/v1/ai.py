@@ -129,3 +129,105 @@ async def ai_assist(
             message="AI servisine ulaşılamadı.",
             details={"error": str(e)}
         )
+
+
+# ── US-032: AI Destekli İçerik Moderasyonu Endpoints ─────────────────────────
+
+from sqlalchemy import select
+from sqlalchemy.orm import selectinload
+from app.models.article import Article, ArticleStatus
+from app.api.dependencies import DBSession
+from app.schemas.ai import RulesetRequest, ModerationQueueItem
+from app.services.moderation_service import ModerationService
+
+@router.get(
+    "/moderation/queue",
+    response_model=ResponseEnvelope[list[ModerationQueueItem]],
+    summary="Yüksek riskli içeriklerin kuyruğun başında yer aldığı moderasyon sırası",
+)
+async def get_moderation_queue(
+    current_user: CurrentUser,
+    db: DBSession,
+):
+    # Tüm yayınlanmış makaleleri moderasyon risk skoruna göre yüksekten düşüğe doğru sırala
+    r = await db.execute(
+        select(Article)
+        .where(Article.status == ArticleStatus.PUBLISHED)
+        .order_by(Article.moderation_score.desc())
+        .options(selectinload(Article.author))
+    )
+    articles = r.scalars().all()
+    
+    queue_items = []
+    for a in articles:
+        queue_items.append(
+            ModerationQueueItem(
+                id=a.id,
+                title=a.title,
+                author_name=a.author.display_name or a.author.username,
+                moderation_score=a.moderation_score,
+                moderation_status=a.moderation_status,
+                moderation_reason=a.moderation_reason,
+                published_at=a.published_at.isoformat() if a.published_at else None,
+            )
+        )
+    return ok(queue_items)
+
+
+@router.get(
+    "/moderation/ruleset",
+    response_model=ResponseEnvelope[dict],
+    summary="Aktif moderasyon kural setini döner",
+)
+async def get_moderation_ruleset(
+    current_user: CurrentUser,
+    db: DBSession,
+):
+    mod_svc = ModerationService(db)
+    ruleset = await mod_svc.get_or_create_ruleset()
+    return ok({"ruleset": ruleset})
+
+
+@router.post(
+    "/moderation/ruleset",
+    response_model=ResponseEnvelope[dict],
+    summary="Moderasyon kural setini günceller",
+)
+async def update_moderation_ruleset(
+    body: RulesetRequest,
+    current_user: CurrentUser,
+    db: DBSession,
+):
+    mod_svc = ModerationService(db)
+    ruleset = await mod_svc.update_ruleset(body.ruleset)
+    return ok({"ruleset": ruleset, "message": "Kural seti başarıyla güncellendi."})
+
+
+@router.post(
+    "/moderation/remoderate/{article_id}",
+    response_model=ResponseEnvelope[dict],
+    summary="Belirtilen makaleyi mevcut kurallarla yeniden değerlendirir",
+)
+async def remoderate_article(
+    article_id: str,
+    current_user: CurrentUser,
+    db: DBSession,
+):
+    mod_svc = ModerationService(db)
+    success = await mod_svc.moderate_article(article_id)
+    if success:
+        # Son güncel halini getir
+        r = await db.execute(select(Article).where(Article.id == article_id))
+        article = r.scalar_one()
+        return ok({
+            "message": "Makale yeniden değerlendirildi.",
+            "moderation_score": article.moderation_score,
+            "moderation_status": article.moderation_status,
+            "moderation_reason": article.moderation_reason,
+        })
+    else:
+        raise AppException(
+            status_code=500,
+            error_code="MODERATION_FAILED",
+            message="Yeniden değerlendirme başarısız oldu."
+        )

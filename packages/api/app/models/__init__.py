@@ -6,5 +6,6 @@ from .article_tag import ArticleTag
 from .clap import Clap
 from .follow import Follow
 from .media import Media
+from .moderation_setting import ModerationSetting
 
-__all__ = ["User", "RefreshToken", "Article", "Tag", "ArticleTag", "Clap", "Follow", "Media"]
+__all__ = ["User", "RefreshToken", "Article", "Tag", "ArticleTag", "Clap", "Follow", "Media", "ModerationSetting"]

@@ -8,3 +8,16 @@ class AIRequest(BaseModel):
 
 class AIResponse(BaseModel):
     result: str = Field(..., description="The generated text response from Gemini AI")
+
+
+class RulesetRequest(BaseModel):
+    ruleset: str = Field(..., description="The new system ruleset to apply for AI content moderation")
+
+class ModerationQueueItem(BaseModel):
+    id: str
+    title: str
+    author_name: str
+    moderation_score: float
+    moderation_status: str
+    moderation_reason: Optional[str] = None
+    published_at: Optional[str] = None

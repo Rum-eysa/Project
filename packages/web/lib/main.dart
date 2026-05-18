@@ -12,6 +12,7 @@ import 'features/auth/views/register_view.dart';
 import 'features/auth/views/forgot_password_view.dart';
 import 'features/auth/views/reset_password_view.dart';
 import 'features/backlog/views/backlog_views.dart';
+import 'features/moderation/views/moderation_view.dart';
 import 'features/editor/views/editor_view.dart';
 import 'features/editor/controllers/editor_controller.dart';
 import 'features/home/views/home_view.dart';
@@ -230,6 +231,7 @@ class MyApp extends StatelessWidget {
         ),
         GetPage(name: '/tags', page: () => const TagExploreView()),
         GetPage(name: '/reading-list', page: () => const ReadingListView()),
+        GetPage(name: '/moderation', page: () => const ModerationView()),
         GetPage(name: '/membership', page: () => const MembershipView()),
       ],
     );

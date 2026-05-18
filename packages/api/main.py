@@ -8,6 +8,7 @@ import os
 
 from app.core.config import settings
 from app.core.database import engine, Base
+from sqlalchemy import text
 from app.core.exceptions import AppException
 from app.schemas.base import ResponseEnvelope, ErrorDetail
 from app.api.middleware import timing_middleware
@@ -20,6 +21,16 @@ import app.models  # noqa: F401
 async def lifespan(app: FastAPI):
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        # Self-healing migrations for US-032 (AI-Backed Moderation)
+        await conn.execute(text("ALTER TABLE articles ADD COLUMN IF NOT EXISTS moderation_score DOUBLE PRECISION DEFAULT 0.0 NOT NULL;"))
+        await conn.execute(text("ALTER TABLE articles ADD COLUMN IF NOT EXISTS moderation_status VARCHAR(50) DEFAULT 'approved' NOT NULL;"))
+        await conn.execute(text("ALTER TABLE articles ADD COLUMN IF NOT EXISTS moderation_reason TEXT;"))
+        await conn.execute(text("""
+            CREATE TABLE IF NOT EXISTS moderation_settings (
+                id SERIAL PRIMARY KEY,
+                ruleset TEXT NOT NULL
+            );
+        """))
     yield
     await engine.dispose()
 

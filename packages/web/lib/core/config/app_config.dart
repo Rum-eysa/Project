@@ -44,6 +44,9 @@ class ApiEndpoints {
 
   // AI
   static const String aiAssist = '$_prefix/ai/assist';
+  static const String moderationQueue = '$_prefix/ai/moderation/queue';
+  static const String moderationRuleset = '$_prefix/ai/moderation/ruleset';
+  static String remoderateArticle(String id) => '$_prefix/ai/moderation/remoderate/$id';
 }
 
 class StorageKeys {

@@ -4,7 +4,7 @@ import enum
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import DateTime, Enum, ForeignKey, Integer, String, Text
+from sqlalchemy import DateTime, Enum, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
@@ -47,6 +47,11 @@ class Article(Base):
     # Istatistik
     view_count: Mapped[int] = mapped_column(Integer, default=0)
     clap_count: Mapped[int] = mapped_column(Integer, default=0)
+
+    # Moderasyon (US-032: AI Destekli Icerik Moderasyonu)
+    moderation_score: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    moderation_status: Mapped[str] = mapped_column(String(50), default="approved", nullable=False)
+    moderation_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     # Zaman
     created_at: Mapped[datetime] = mapped_column(
