@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import '../controllers/moderation_controller.dart';
 import '../models/moderation_queue_item.dart';
 import '../models/report_queue_item.dart';
+import '../models/user_admin_model.dart';
 
 class ModerationView extends StatefulWidget {
   const ModerationView({super.key});
@@ -18,7 +19,7 @@ class _ModerationViewState extends State<ModerationView> with SingleTickerProvid
   @override
   void initState() {
     super.initState();
-    _tabCtrl = TabController(length: 3, vsync: this);
+    _tabCtrl = TabController(length: 4, vsync: this);
   }
 
   @override
@@ -46,14 +47,14 @@ class _ModerationViewState extends State<ModerationView> with SingleTickerProvid
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Moderasyon ve Rapor Yönetim Paneli',
+                          'Moderasyon ve Yönetim Paneli',
                           style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                                 fontWeight: FontWeight.bold,
                                 letterSpacing: -0.5,
                               ),
                         ),
                         Text(
-                          'Sistem ve Topluluk Moderasyonu — US-025 & US-032',
+                          'Sistem, Topluluk ve Üye Yönetimi — US-025, US-026 & US-032',
                           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                 color: Theme.of(context).hintColor,
                               ),
@@ -66,6 +67,7 @@ class _ModerationViewState extends State<ModerationView> with SingleTickerProvid
                       _ctrl.fetchQueue();
                       _ctrl.fetchRuleset();
                       _ctrl.fetchReports();
+                      _ctrl.fetchUsers(query: _ctrl.userSearchCtrl.text);
                     },
                     icon: const Icon(Icons.refresh_rounded),
                     tooltip: 'Yenile',
@@ -96,8 +98,12 @@ class _ModerationViewState extends State<ModerationView> with SingleTickerProvid
                       text: 'Kullanıcı Raporları',
                     ),
                     Tab(
+                      icon: Icon(Icons.manage_accounts_rounded, size: 20),
+                      text: 'Kullanıcı Yönetimi',
+                    ),
+                    Tab(
                       icon: Icon(Icons.psychology_alt_rounded, size: 20),
-                      text: 'AI Filtreleme Sırası',
+                      text: 'AI Filtreleme',
                     ),
                     Tab(
                       icon: Icon(Icons.tune_rounded, size: 20),
@@ -114,6 +120,7 @@ class _ModerationViewState extends State<ModerationView> with SingleTickerProvid
                   controller: _tabCtrl,
                   children: [
                     _buildReportsTab(),
+                    _buildUsersTab(),
                     _buildQueueTab(),
                     _buildRulesetTab(),
                   ],
@@ -416,7 +423,203 @@ class _ModerationViewState extends State<ModerationView> with SingleTickerProvid
     );
   }
 
-  // ── Sekme 2: AI Moderasyon Kuyruğu ──────────────────────────────────────────
+  // ── US-026: Kullanıcı Yönetimi Sekmesi (Yeni) ────────────────────────────────
+
+  Widget _buildUsersTab() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Search bar
+        TextField(
+          controller: _ctrl.userSearchCtrl,
+          decoration: InputDecoration(
+            hintText: 'E-posta veya kullanıcı adı ile ara...',
+            prefixIcon: const Icon(Icons.search_rounded),
+            suffixIcon: IconButton(
+              icon: const Icon(Icons.clear_rounded),
+              onPressed: () {
+                _ctrl.userSearchCtrl.clear();
+                _ctrl.fetchUsers();
+              },
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+          onChanged: (val) => _ctrl.fetchUsers(query: val),
+        ),
+        const SizedBox(height: 16),
+
+        // List
+        Expanded(
+          child: Obx(() {
+            if (_ctrl.isLoadingUsers.value) {
+              return const Center(
+                child: CircularProgressIndicator(color: Colors.deepPurple),
+              );
+            }
+
+            if (_ctrl.users.isEmpty) {
+              return Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.person_search_rounded, size: 64, color: Colors.grey.shade400),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Sonuç Bulunamadı',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text('Arama kriterlerinize uygun hiçbir kullanıcı hesabı bulunamadı.'),
+                  ],
+                ),
+              );
+            }
+
+            return ListView.builder(
+              itemCount: _ctrl.users.length,
+              itemBuilder: (ctx, idx) {
+                final user = _ctrl.users[idx];
+                return _buildUserCard(user);
+              },
+            );
+          }),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildUserCard(UserAdminModel user) {
+    final statusColor = user.isActive ? Colors.green.shade600 : Colors.red.shade600;
+    final statusLabel = user.isActive ? 'Aktif' : 'Askıya Alındı';
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: Theme.of(context).dividerColor.withValues(alpha: 0.1),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            // User Avatar Icon
+            CircleAvatar(
+              radius: 20,
+              backgroundColor: user.isActive ? Colors.deepPurple.shade50 : Colors.red.shade50,
+              child: Icon(
+                user.isActive ? Icons.person_rounded : Icons.block_rounded,
+                color: user.isActive ? Colors.deepPurple : Colors.red,
+              ),
+            ),
+            const SizedBox(width: 16),
+
+            // User Info
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        user.displayName ?? user.username,
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '@${user.username}',
+                        style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    user.email,
+                    style: const TextStyle(fontSize: 13, color: Colors.blueGrey),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        statusLabel,
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: statusColor),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+
+            // Actions
+            Row(
+              children: [
+                // Toggle Suspension
+                IconButton(
+                  icon: Icon(
+                    user.isActive ? Icons.lock_open_rounded : Icons.lock_rounded,
+                    color: Colors.amber.shade800,
+                  ),
+                  tooltip: user.isActive ? 'Hesabı Askıya Al' : 'Hesabı Aktifleştir',
+                  onPressed: () => _ctrl.toggleSuspendUser(user.id, user.isActive),
+                ),
+                const SizedBox(width: 4),
+                // Irreversible Deletion
+                IconButton(
+                  icon: const Icon(Icons.delete_outline_rounded, color: Colors.red),
+                  tooltip: 'Hesabı Kalıcı Olarak Sil',
+                  onPressed: () => _showDeleteUserConfirmation(user),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showDeleteUserConfirmation(UserAdminModel user) {
+    Get.dialog(
+      AlertDialog(
+        title: Row(
+          children: const [
+            Icon(Icons.warning_amber_rounded, color: Colors.red),
+            SizedBox(width: 8),
+            Text('Kullanıcıyı Kalıcı Olarak Sil?'),
+          ],
+        ),
+        content: Text(
+          "DİKKAT: '${user.displayName ?? user.username}' isimli kullanıcı hesabını kalıcı olarak silmek üzeresiniz.\n\nBu işlem GERİ ALINAMAZ. Kullanıcının yazdığı tüm makaleler, yorumlar ve ilişkili tüm veriler tamamen yok olacaktır. Devam etmek istediğinize emin misiniz?",
+          style: const TextStyle(fontSize: 13, height: 1.5),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Get.back(),
+            child: const Text('Vazgeç'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Get.back();
+              _ctrl.deleteUser(user.id);
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+            child: const Text('Evet, Kalıcı Olarak Sil'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── Sekme 3: AI Moderasyon Kuyruğu ──────────────────────────────────────────
 
   Widget _buildQueueTab() {
     return Obx(() {
@@ -666,7 +869,7 @@ class _ModerationViewState extends State<ModerationView> with SingleTickerProvid
     );
   }
 
-  // ── Sekme 3: Kural Seti Ayarları ────────────────────────────────────────────
+  // ── Sekme 4: Kural Seti Ayarları ────────────────────────────────────────────
 
   Widget _buildRulesetTab() {
     return Obx(() {

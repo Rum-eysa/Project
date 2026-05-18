@@ -351,3 +351,102 @@ async def take_report_action(
 
     else:
         raise AppException(status_code=400, error_code="INVALID_ACTION", message="Geçersiz moderasyon aksiyonu.")
+
+
+# ── US-026: Admin Kullanıcı Yönetimi Endpoints ───────────────────────────────
+
+from app.models.user import User
+from app.schemas.ai import UserAdminListItem
+from sqlalchemy import or_
+
+class UserSuspendRequest(BaseModel):
+    suspend: bool
+
+@router.get(
+    "/moderation/users",
+    response_model=ResponseEnvelope[list[UserAdminListItem]],
+    summary="Tüm kullanıcıları listeler veya arar (E-posta/kullanıcı adı/ad)",
+)
+async def get_moderation_users(
+    current_user: CurrentUser,
+    db: DBSession,
+    search: Optional[str] = Query(None, description="Arama kelimesi"),
+):
+    stmt = select(User)
+    if search:
+        search_filter = f"%{search}%"
+        stmt = stmt.where(
+            or_(
+                User.email.ilike(search_filter),
+                User.username.ilike(search_filter),
+                User.display_name.ilike(search_filter)
+            )
+        )
+    
+    stmt = stmt.order_by(User.created_at.desc())
+    r = await db.execute(stmt)
+    users = r.scalars().all()
+    
+    return ok([
+        UserAdminListItem(
+            id=u.id,
+            email=u.email,
+            username=u.username,
+            display_name=u.display_name,
+            is_active=u.is_active,
+            created_at=u.created_at.isoformat()
+        )
+        for u in users
+    ])
+
+
+@router.post(
+    "/moderation/users/{user_id}/suspend",
+    response_model=ResponseEnvelope[dict],
+    summary="Kullanıcı hesabını askıya alır veya askıdan indirir",
+)
+async def suspend_moderation_user(
+    user_id: str,
+    body: UserSuspendRequest,
+    current_user: CurrentUser,
+    db: DBSession,
+):
+    r = await db.execute(select(User).where(User.id == user_id))
+    user = r.scalar_one_or_none()
+    if not user:
+        raise AppException(status_code=404, error_code="USER_NOT_FOUND", message="Kullanıcı bulunamadı.")
+    
+    # Kendi kendini askıya almayı engelle
+    if user.id == current_user.id:
+        raise AppException(status_code=400, error_code="SELF_SUSPENSION", message="Kendi hesabınızı askıya alamazsınız.")
+        
+    user.is_active = not body.suspend
+    await db.commit()
+    
+    status_msg = "askıya alındı" if body.suspend else "aktif hale getirildi"
+    return ok({"message": f"Kullanıcı hesabı başarıyla {status_msg}."})
+
+
+@router.delete(
+    "/moderation/users/{user_id}",
+    response_model=ResponseEnvelope[dict],
+    summary="Kullanıcı hesabını kalıcı olarak siler",
+)
+async def delete_moderation_user(
+    user_id: str,
+    current_user: CurrentUser,
+    db: DBSession,
+):
+    r = await db.execute(select(User).where(User.id == user_id))
+    user = r.scalar_one_or_none()
+    if not user:
+        raise AppException(status_code=404, error_code="USER_NOT_FOUND", message="Kullanıcı bulunamadı.")
+    
+    # Kendi kendini silmeyi engelle
+    if user.id == current_user.id:
+        raise AppException(status_code=400, error_code="SELF_DELETION", message="Kendi hesabınızı silemezsiniz.")
+        
+    await db.delete(user)
+    await db.commit()
+    
+    return ok({"message": "Kullanıcı hesabı ve tüm ilişkili verileri kalıcı olarak silindi."})

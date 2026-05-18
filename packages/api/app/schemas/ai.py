@@ -38,3 +38,12 @@ class ReportQueueItem(BaseModel):
     moderation_score: float
     moderation_status: str
     moderation_reason: Optional[str] = None
+
+
+class UserAdminListItem(BaseModel):
+    id: str
+    email: str
+    username: str
+    display_name: Optional[str] = None
+    is_active: bool
+    created_at: str

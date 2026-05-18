@@ -5,6 +5,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/network/response_envelope.dart';
 import '../models/moderation_queue_item.dart';
 import '../models/report_queue_item.dart';
+import '../models/user_admin_model.dart';
 
 class ModerationController extends GetxController {
   final _api = ApiClient();
@@ -19,10 +20,17 @@ class ModerationController extends GetxController {
   final isTakingAction = false.obs;
   final reports = <ReportQueueItem>[].obs;
 
+  // Kullanıcı Yönetimi State (US-026)
+  final isLoadingUsers = false.obs;
+  final isTogglingSuspend = false.obs;
+  final isDeletingUser = false.obs;
+  final users = <UserAdminModel>[].obs;
+
   final queue = <ModerationQueueItem>[].obs;
   final rulesetText = ''.obs;
 
   final rulesetCtrl = TextEditingController();
+  final userSearchCtrl = TextEditingController();
 
   @override
   void onInit() {
@@ -30,11 +38,13 @@ class ModerationController extends GetxController {
     fetchRuleset();
     fetchQueue();
     fetchReports();
+    fetchUsers();
   }
 
   @override
   void onClose() {
     rulesetCtrl.dispose();
+    userSearchCtrl.dispose();
     super.onClose();
   }
 
@@ -164,7 +174,7 @@ class ModerationController extends GetxController {
           colorText: Colors.green,
         );
         fetchQueue();
-        fetchReports(); // Rapor sırasını da güncelle
+        fetchReports();
       } else {
         Get.snackbar(
           'Hata',
@@ -241,7 +251,7 @@ class ModerationController extends GetxController {
           backgroundColor: Colors.green.withValues(alpha: 0.1),
           colorText: Colors.green,
         );
-        fetchReports(); // Rapor listesini yenile
+        fetchReports();
         return true;
       } else {
         Get.snackbar(
@@ -287,7 +297,7 @@ class ModerationController extends GetxController {
           backgroundColor: Colors.green.withValues(alpha: 0.1),
           colorText: Colors.green,
         );
-        fetchReports(); // Kuyrukları yenile
+        fetchReports();
         fetchQueue();
       } else {
         Get.snackbar(
@@ -307,6 +317,123 @@ class ModerationController extends GetxController {
       );
     } finally {
       isTakingAction.value = false;
+    }
+  }
+
+  // ── US-026: Kullanıcı Yönetimi Metotları ──────────────────────────────────
+
+  Future<void> fetchUsers({String? query}) async {
+    try {
+      isLoadingUsers.value = true;
+      
+      final url = query != null && query.trim().isNotEmpty
+          ? '${ApiEndpoints.moderationUsers}?search=${Uri.encodeComponent(query)}'
+          : ApiEndpoints.moderationUsers;
+
+      final response = await _api.get(url);
+
+      final envelope = ResponseEnvelope<List<dynamic>>.fromJson(
+        response.data,
+        (json) => json as List<dynamic>,
+      );
+
+      if (envelope.success && envelope.data != null) {
+        users.value = envelope.data!
+            .map((item) => UserAdminModel.fromJson(item as Map<String, dynamic>))
+            .toList();
+      } else {
+        Get.snackbar(
+          'Hata',
+          envelope.error?.message ?? 'Kullanıcı listesi alınamadı.',
+          backgroundColor: Colors.red.withValues(alpha: 0.1),
+          colorText: Colors.red,
+        );
+      }
+    } catch (e) {
+      debugPrint('❌ fetchUsers error: $e');
+    } finally {
+      isLoadingUsers.value = false;
+    }
+  }
+
+  Future<void> toggleSuspendUser(String userId, bool suspend) async {
+    try {
+      isTogglingSuspend.value = true;
+      final response = await _api.post(
+        ApiEndpoints.suspendUser(userId),
+        data: {'suspend': suspend},
+      );
+
+      final envelope = ResponseEnvelope<Map<String, dynamic>>.fromJson(
+        response.data,
+        (json) => json as Map<String, dynamic>,
+      );
+
+      if (envelope.success) {
+        Get.snackbar(
+          'Başarılı',
+          envelope.data?['message'] ?? 'Kullanıcı hesabı askı durumu güncellendi.',
+          backgroundColor: Colors.green.withValues(alpha: 0.1),
+          colorText: Colors.green,
+        );
+        fetchUsers(query: userSearchCtrl.text); // Listeyi yenile
+      } else {
+        Get.snackbar(
+          'Hata',
+          envelope.error?.message ?? 'Hesap durumu değiştirilemedi.',
+          backgroundColor: Colors.red.withValues(alpha: 0.1),
+          colorText: Colors.red,
+        );
+      }
+    } catch (e) {
+      debugPrint('❌ toggleSuspendUser error: $e');
+      Get.snackbar(
+        'Hata',
+        'Askıya alma işlemi sırasında bir sunucu hatası oluştu.',
+        backgroundColor: Colors.red.withValues(alpha: 0.1),
+        colorText: Colors.red,
+      );
+    } finally {
+      isTogglingSuspend.value = false;
+    }
+  }
+
+  Future<void> deleteUser(String userId) async {
+    try {
+      isDeletingUser.value = true;
+      final response = await _api.delete(ApiEndpoints.deleteUser(userId));
+
+      final envelope = ResponseEnvelope<Map<String, dynamic>>.fromJson(
+        response.data,
+        (json) => json as Map<String, dynamic>,
+      );
+
+      if (envelope.success) {
+        Get.snackbar(
+          'Başarılı',
+          envelope.data?['message'] ?? 'Kullanıcı başarıyla kalıcı olarak silindi.',
+          backgroundColor: Colors.green.withValues(alpha: 0.1),
+          colorText: Colors.green,
+        );
+        fetchUsers(query: userSearchCtrl.text); // Listeyi yenile
+      } else {
+        Get.snackbar(
+          'Hata',
+          envelope.error?.message ?? 'Kullanıcı silinemedi.',
+          backgroundColor: Colors.red.withValues(alpha: 0.1),
+          colorText: Colors.red,
+        );
+      }
+    } catch (e) {
+      debugPrint('❌ deleteUser error: $e');
+      Get.snackbar(
+        'Hata',
+        'Kullanıcı silinirken bir hata oluştu.',
+        backgroundColor: Colors.red.withValues(alpha: 0.1),
+        colorText: Colors.red,
+      );
+    } finally {
+      isDeletingUser.value = false;
     }
   }
 }
