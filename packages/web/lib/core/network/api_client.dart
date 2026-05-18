@@ -12,6 +12,9 @@ class ApiClient {
   }
 
   late dio.Dio _dio;
+  dio.Dio get dioClient => _dio;
+
+
   // ignore: unused_field
   final _storage = SecureStorageService();
 

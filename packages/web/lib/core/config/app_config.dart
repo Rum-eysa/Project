@@ -53,6 +53,8 @@ class ApiEndpoints {
   static const String moderationUsers = '$_prefix/ai/moderation/users';
   static String suspendUser(String id) => '$_prefix/ai/moderation/users/$id/suspend';
   static String deleteUser(String id) => '$_prefix/ai/moderation/users/$id';
+  static const String moderationAnalytics = '$_prefix/ai/moderation/analytics';
+  static String exportAnalytics(int days) => '$_prefix/ai/moderation/analytics/export?days=$days';
 }
 
 class StorageKeys {

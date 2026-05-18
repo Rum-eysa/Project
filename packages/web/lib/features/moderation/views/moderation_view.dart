@@ -4,6 +4,7 @@ import '../controllers/moderation_controller.dart';
 import '../models/moderation_queue_item.dart';
 import '../models/report_queue_item.dart';
 import '../models/user_admin_model.dart';
+import '../models/analytics_model.dart';
 
 class ModerationView extends StatefulWidget {
   const ModerationView({super.key});
@@ -19,7 +20,7 @@ class _ModerationViewState extends State<ModerationView> with SingleTickerProvid
   @override
   void initState() {
     super.initState();
-    _tabCtrl = TabController(length: 4, vsync: this);
+    _tabCtrl = TabController(length: 5, vsync: this);
   }
 
   @override
@@ -54,7 +55,7 @@ class _ModerationViewState extends State<ModerationView> with SingleTickerProvid
                               ),
                         ),
                         Text(
-                          'Sistem, Topluluk ve Üye Yönetimi — US-025, US-026 & US-032',
+                          'Sistem, Topluluk, Üye ve Analitik Yönetimi — US-025, US-026 & US-027',
                           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                 color: Theme.of(context).hintColor,
                               ),
@@ -68,6 +69,7 @@ class _ModerationViewState extends State<ModerationView> with SingleTickerProvid
                       _ctrl.fetchRuleset();
                       _ctrl.fetchReports();
                       _ctrl.fetchUsers(query: _ctrl.userSearchCtrl.text);
+                      _ctrl.fetchAnalytics();
                     },
                     icon: const Icon(Icons.refresh_rounded),
                     tooltip: 'Yenile',
@@ -94,6 +96,10 @@ class _ModerationViewState extends State<ModerationView> with SingleTickerProvid
                   labelStyle: const TextStyle(fontWeight: FontWeight.bold),
                   tabs: const [
                     Tab(
+                      icon: Icon(Icons.analytics_rounded, size: 20),
+                      text: 'Platform Analitikleri',
+                    ),
+                    Tab(
                       icon: Icon(Icons.report_gmailerrorred_rounded, size: 20),
                       text: 'Kullanıcı Raporları',
                     ),
@@ -119,6 +125,7 @@ class _ModerationViewState extends State<ModerationView> with SingleTickerProvid
                 child: TabBarView(
                   controller: _tabCtrl,
                   children: [
+                    _buildAnalyticsTab(),
                     _buildReportsTab(),
                     _buildUsersTab(),
                     _buildQueueTab(),
@@ -127,6 +134,269 @@ class _ModerationViewState extends State<ModerationView> with SingleTickerProvid
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ── US-027: Platform Analitik Sekmesi (Yeni) ──────────────────────────────────
+
+  Widget _buildAnalyticsTab() {
+    return Obx(() {
+      if (_ctrl.isLoadingAnalytics.value) {
+        return const Center(
+          child: CircularProgressIndicator(color: Colors.deepPurple),
+        );
+      }
+
+      final data = _ctrl.analyticsData.value;
+      if (data == null) {
+        return const Center(
+          child: Text('Platform analitik verileri yüklenemedi.'),
+        );
+      }
+
+      final summary = data.summary;
+
+      return SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: 32),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Filter Range & CSV Export Row
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                // 7/30/90 days selector
+                Row(
+                  children: [7, 30, 90].map((days) {
+                    final isSelected = _ctrl.selectedDays.value == days;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: OutlinedButton(
+                        onPressed: () => _ctrl.updateAnalyticsRange(days),
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: isSelected ? Colors.deepPurple : Colors.transparent,
+                          foregroundColor: isSelected ? Colors.white : Colors.deepPurple,
+                          side: const BorderSide(color: Colors.deepPurple),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                        ),
+                        child: Text('$days Gün'),
+                      ),
+                    );
+                  }).toList(),
+                ),
+                // CSV Export button
+                FilledButton.icon(
+                  onPressed: () => _ctrl.exportAnalyticsCsv(),
+                  icon: const Icon(Icons.download_rounded, size: 16),
+                  label: const Text('CSV Olarak İndir'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.green.shade700,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+
+            // Summary Stats Cards (Grid Layout)
+            LayoutBuilder(builder: (ctx, constraints) {
+              final cardWidth = (constraints.maxWidth - 48) / 4;
+              return Wrap(
+                spacing: 16,
+                runSpacing: 16,
+                children: [
+                  _buildStatCard(
+                    'Aktif Üyeler',
+                    summary.totalActiveUsers.toString(),
+                    Icons.people_alt_rounded,
+                    Colors.blue.shade600,
+                    cardWidth,
+                  ),
+                  _buildStatCard(
+                    'Yeni Kayıtlar',
+                    summary.newRegistrations.toString(),
+                    Icons.person_add_rounded,
+                    Colors.orange.shade700,
+                    cardWidth,
+                  ),
+                  _buildStatCard(
+                    'Yayınlanan Yazılar',
+                    summary.publishedArticles.toString(),
+                    Icons.article_rounded,
+                    Colors.green.shade600,
+                    cardWidth,
+                  ),
+                  _buildStatCard(
+                    'Premium Gelir',
+                    '\$${summary.totalRevenue.toStringAsFixed(2)}',
+                    Icons.monetization_on_rounded,
+                    Colors.pink.shade600,
+                    cardWidth,
+                  ),
+                ],
+              );
+            }),
+            const SizedBox(height: 32),
+
+            // Visual Columns Chart View
+            const Text(
+              'Günlük Platform Aktiviteleri Grafik Görünümü:',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            ),
+            const SizedBox(height: 16),
+            _buildCustomAnalyticsChart(data.timeseries),
+            const SizedBox(height: 36),
+
+            // Table View
+            const Text(
+              'Detaylı Platform Analitik Tablosu:',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            ),
+            const SizedBox(height: 16),
+            _buildAnalyticsTable(data.timeseries),
+          ],
+        ),
+      );
+    });
+  }
+
+  Widget _buildStatCard(String label, String value, IconData icon, Color color, double width) {
+    return Container(
+      width: width.clamp(160, 400),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: Theme.of(context).dividerColor.withValues(alpha: 0.1),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          )
+        ],
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 24,
+            backgroundColor: color.withValues(alpha: 0.1),
+            child: Icon(icon, color: color, size: 24),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor, fontWeight: FontWeight.w500),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  value,
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCustomAnalyticsChart(List<DailyMetricModel> timeseries) {
+    int maxVal = 1;
+    for (var day in timeseries) {
+      if (day.activeUsers > maxVal) {
+        maxVal = day.activeUsers;
+      }
+    }
+
+    return Container(
+      height: 200,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: 0.1)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: timeseries.map((day) {
+          final barHeight = (day.activeUsers / maxVal) * 140;
+          return Expanded(
+            child: Tooltip(
+              message: 'Tarih: ${day.date}\nAktif Üye: ${day.activeUsers}\nYeni Üye: ${day.newRegistrations}\nYazı: ${day.publishedArticles}\nGelir: \$${day.revenue}',
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Container(
+                    height: barHeight.clamp(10, 140),
+                    margin: const EdgeInsets.symmetric(horizontal: 2),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [Colors.deepPurple.shade300, Colors.deepPurple],
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                      ),
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    day.date.substring(day.date.length - 2),
+                    style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w500, color: Colors.blueGrey),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  Widget _buildAnalyticsTable(List<DailyMetricModel> timeseries) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: 0.1)),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: DataTable(
+            columns: const [
+              DataColumn(label: Text('Tarih', style: TextStyle(fontWeight: FontWeight.bold))),
+              DataColumn(label: Text('Yeni Üyeler', style: TextStyle(fontWeight: FontWeight.bold))),
+              DataColumn(label: Text('Yeni Yazılar', style: TextStyle(fontWeight: FontWeight.bold))),
+              DataColumn(label: Text('Aktif Üyeler', style: TextStyle(fontWeight: FontWeight.bold))),
+              DataColumn(label: Text('Günlük Gelir', style: TextStyle(fontWeight: FontWeight.bold))),
+            ],
+            rows: timeseries.reversed.map((day) {
+              return DataRow(
+                cells: [
+                  DataCell(Text(day.date)),
+                  DataCell(Text(day.newRegistrations.toString())),
+                  DataCell(Text(day.publishedArticles.toString())),
+                  DataCell(Text(day.activeUsers.toString())),
+                  DataCell(Text('\$${day.revenue.toStringAsFixed(2)}')),
+                ],
+              );
+            }).toList(),
           ),
         ),
       ),
@@ -423,7 +693,7 @@ class _ModerationViewState extends State<ModerationView> with SingleTickerProvid
     );
   }
 
-  // ── US-026: Kullanıcı Yönetimi Sekmesi (Yeni) ────────────────────────────────
+  // ── US-026: Kullanıcı Yönetimi Sekmesi ───────────────────────────────────────
 
   Widget _buildUsersTab() {
     return Column(
@@ -619,7 +889,7 @@ class _ModerationViewState extends State<ModerationView> with SingleTickerProvid
     );
   }
 
-  // ── Sekme 3: AI Moderasyon Kuyruğu ──────────────────────────────────────────
+  // ── Sekme 4: AI Moderasyon Kuyruğu ──────────────────────────────────────────
 
   Widget _buildQueueTab() {
     return Obx(() {
@@ -869,7 +1139,7 @@ class _ModerationViewState extends State<ModerationView> with SingleTickerProvid
     );
   }
 
-  // ── Sekme 4: Kural Seti Ayarları ────────────────────────────────────────────
+  // ── Sekme 5: Kural Seti Ayarları ────────────────────────────────────────────
 
   Widget _buildRulesetTab() {
     return Obx(() {
