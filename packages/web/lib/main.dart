@@ -12,6 +12,7 @@ import 'features/auth/views/register_view.dart';
 import 'features/auth/views/forgot_password_view.dart';
 import 'features/auth/views/reset_password_view.dart';
 import 'features/backlog/views/backlog_views.dart';
+import 'features/auth/views/admin_login_view.dart';
 import 'features/moderation/views/moderation_view.dart';
 import 'features/editor/views/editor_view.dart';
 import 'features/editor/controllers/editor_controller.dart';
@@ -42,7 +43,10 @@ class MyApp extends StatelessWidget {
     '/register',
     '/forgot-password',
     '/reset-password',
+    '/admin-login',
   };
+
+  static const Set<String> _standaloneRoutes = {'/admin', '/moderation'};
 
   @override
   Widget build(BuildContext context) {
@@ -56,7 +60,8 @@ class MyApp extends StatelessWidget {
       builder: (context, child) {
         if (child == null) return const SizedBox();
 
-        if (_authRoutes.contains(Get.currentRoute)) {
+        if (_authRoutes.contains(Get.currentRoute) ||
+            _standaloneRoutes.contains(Get.currentRoute)) {
           return child;
         }
 
@@ -109,7 +114,8 @@ class MyApp extends StatelessWidget {
                           icon: const Icon(Icons.edit_outlined),
                           onPressed: () {
                             if (isAuth) {
-                              final editorCtrl = Get.isRegistered<EditorController>()
+                              final editorCtrl =
+                                  Get.isRegistered<EditorController>()
                                   ? Get.find<EditorController>()
                                   : Get.put(EditorController());
                               editorCtrl.reset();
@@ -200,6 +206,7 @@ class MyApp extends StatelessWidget {
       },
       getPages: [
         GetPage(name: '/login', page: () => const LoginView()),
+        GetPage(name: '/admin-login', page: () => const AdminLoginView()),
         GetPage(name: '/register', page: () => const RegisterView()),
         GetPage(
           name: '/forgot-password',
@@ -231,6 +238,7 @@ class MyApp extends StatelessWidget {
         ),
         GetPage(name: '/tags', page: () => const TagExploreView()),
         GetPage(name: '/reading-list', page: () => const ReadingListView()),
+        GetPage(name: '/admin', page: () => const ModerationView()),
         GetPage(name: '/moderation', page: () => const ModerationView()),
         GetPage(name: '/membership', page: () => const MembershipView()),
       ],

@@ -31,6 +31,15 @@ class HomeController extends GetxController {
   final followingFeed = <ArticleModel>[].obs;
   final trendingFeed = <ArticleModel>[].obs;
 
+  // Pagination state
+  int _skipForYou = 0;
+  int _skipFollowing = 0;
+  int _skipTrending = 0;
+  final _limit = 20;
+  final hasMoreForYou = true.obs;
+  final hasMoreFollowing = true.obs;
+  final hasMoreTrending = true.obs;
+
   /// Trending etiketler — slug + name birlikte tutulur,
   /// UI'da name gösterilir, navigasyonda slug kullanılır.
   final trendingTags = <TagModel>[].obs;
@@ -50,51 +59,124 @@ class HomeController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    fetchFeed();
+    fetchFeed(tab: FeedTab.forYou);
+    fetchFeed(tab: FeedTab.following);
+    fetchFeed(tab: FeedTab.trending);
+    _fetchTrendingTags();
   }
 
   // ── Feed ──────────────────────────────────────────────────────────────────
 
-  Future<void> fetchFeed() async {
-    isLoading.value = true;
+  Future<void> fetchFeed({required FeedTab tab, bool append = false}) async {
+    if (!append) isLoading.value = true;
 
-    // 1) Makaleler
     try {
-      final response = await _apiClient.get(ApiEndpoints.articles);
-      final envelope = ResponseEnvelope<List<ArticleModel>>.fromJson(
-        response.data,
-        (json) {
-          if (json is List) {
-            return json
-                .map(
-                  (item) => ArticleModel.fromJson(item as Map<String, dynamic>),
-                )
-                .toList();
-          }
-          return <ArticleModel>[];
-        },
-      );
-
-      if (envelope.success && envelope.data != null) {
-        final articles = envelope.data!;
-        forYouFeed.assignAll(articles);
-        trendingFeed.assignAll(
-          articles.toList()..sort((a, b) => b.clapCount.compareTo(a.clapCount)),
-        );
-        // "Following" feed: birincil etiketi olan makaleler
-        followingFeed.assignAll(
-          articles.where((a) => a.primaryTag != null).take(3).toList(),
-        );
+      if (tab == FeedTab.trending) {
+        await _fetchTrending(append: append);
       } else {
-        throw Exception('Arka uçtan veri alınamadı');
+        await _fetchPersonalized(tab: tab, append: append);
       }
-    } catch (_) {
-      forYouFeed.assignAll(ArticleModel.mockFeed());
-      trendingFeed.assignAll(ArticleModel.mockTrending());
-      followingFeed.assignAll(ArticleModel.mockFeed().take(3).toList());
+    } catch (e) {
+      // Hata durumunda mock veri kullan
+      if (!append) {
+        switch (tab) {
+          case FeedTab.forYou:
+            forYouFeed.assignAll(ArticleModel.mockFeed());
+            hasMoreForYou.value = false;
+            break;
+          case FeedTab.following:
+            followingFeed.assignAll(ArticleModel.mockFeed().take(3).toList());
+            hasMoreFollowing.value = false;
+            break;
+          case FeedTab.trending:
+            trendingFeed.assignAll(ArticleModel.mockTrending());
+            hasMoreTrending.value = false;
+            break;
+        }
+      }
     }
 
-    // 2) Trend etiketler — GET /tags/trending
+    if (!append) isLoading.value = false;
+  }
+
+  Future<void> _fetchPersonalized({
+    required FeedTab tab,
+    bool append = false,
+  }) async {
+    final skip = tab == FeedTab.forYou ? _skipForYou : _skipFollowing;
+    final response = await _apiClient.get(
+      ApiEndpoints.feed,
+      queryParameters: {'skip': skip, 'limit': _limit},
+    );
+    final envelope = ResponseEnvelope<List<ArticleModel>>.fromJson(
+      response.data,
+      (json) {
+        if (json is List) {
+          return json
+              .map(
+                (item) => ArticleModel.fromJson(item as Map<String, dynamic>),
+              )
+              .toList();
+        }
+        return <ArticleModel>[];
+      },
+    );
+
+    if (envelope.success && envelope.data != null) {
+      final articles = envelope.data!;
+      if (tab == FeedTab.forYou) {
+        if (append) {
+          forYouFeed.addAll(articles);
+        } else {
+          forYouFeed.assignAll(articles);
+        }
+        _skipForYou += articles.length;
+        hasMoreForYou.value = articles.length == _limit;
+      } else {
+        if (append) {
+          followingFeed.addAll(articles);
+        } else {
+          followingFeed.assignAll(articles);
+        }
+        _skipFollowing += articles.length;
+        hasMoreFollowing.value = articles.length == _limit;
+      }
+    }
+  }
+
+  Future<void> _fetchTrending({bool append = false}) async {
+    final response = await _apiClient.get(
+      ApiEndpoints.articles,
+      queryParameters: {'skip': _skipTrending, 'limit': _limit},
+    );
+    final envelope = ResponseEnvelope<List<ArticleModel>>.fromJson(
+      response.data,
+      (json) {
+        if (json is List) {
+          return json
+              .map(
+                (item) => ArticleModel.fromJson(item as Map<String, dynamic>),
+              )
+              .toList();
+        }
+        return <ArticleModel>[];
+      },
+    );
+
+    if (envelope.success && envelope.data != null) {
+      final articles = envelope.data!;
+      articles.sort((a, b) => b.clapCount.compareTo(a.clapCount));
+      if (append) {
+        trendingFeed.addAll(articles);
+      } else {
+        trendingFeed.assignAll(articles);
+      }
+      _skipTrending += articles.length;
+      hasMoreTrending.value = articles.length == _limit;
+    }
+  }
+
+  Future<void> _fetchTrendingTags() async {
     try {
       final tagResponse = await _apiClient.get(ApiEndpoints.tagsTrending);
       final tagEnvelope = ResponseEnvelope<List<dynamic>>.fromJson(
@@ -120,8 +202,6 @@ class HomeController extends GetxController {
     } catch (_) {
       _useFallbackTags();
     }
-
-    isLoading.value = false;
   }
 
   void _useFallbackTags() {
@@ -130,13 +210,32 @@ class HomeController extends GetxController {
     );
   }
 
-  Future<void> refreshFeed() => fetchFeed();
+  Future<void> refreshFeed() async {
+    _skipForYou = 0;
+    _skipFollowing = 0;
+    _skipTrending = 0;
+    hasMoreForYou.value = true;
+    hasMoreFollowing.value = true;
+    hasMoreTrending.value = true;
+    await fetchFeed(tab: FeedTab.forYou);
+    await fetchFeed(tab: FeedTab.following);
+    await fetchFeed(tab: FeedTab.trending);
+    await _fetchTrendingTags();
+  }
 
   Future<void> loadMore() async {
     if (isLoadingMore.value) return;
+
+    final tab = currentTab.value;
+    final hasMore = switch (tab) {
+      FeedTab.forYou => hasMoreForYou.value,
+      FeedTab.following => hasMoreFollowing.value,
+      FeedTab.trending => hasMoreTrending.value,
+    };
+    if (!hasMore) return;
+
     isLoadingMore.value = true;
-    await Future.delayed(const Duration(milliseconds: 800));
-    // Gerçek projede sayfalama burada yapılır
+    await fetchFeed(tab: tab, append: true);
     isLoadingMore.value = false;
   }
 

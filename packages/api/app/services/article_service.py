@@ -11,6 +11,9 @@ from app.models.article import Article, ArticleStatus
 from app.models.tag import Tag
 from app.models.article_tag import ArticleTag
 from app.models.follow import Follow
+from app.models.tag_follow import TagFollow
+from app.models.clap import Clap
+from app.models.reading_list import ReadingList
 from app.schemas.article import ArticleCreate, ArticleUpdate
 from app.core.exceptions import NotFoundException, ForbiddenException
 
@@ -212,6 +215,92 @@ class ArticleService:
         if article:
             article.view_count += 1
             await self.db.flush()
+
+    # ── US-010: Kişiselleştirilmiş Feed ──────────────────────────────────────
+
+    async def get_personalized_feed(
+        self, user_id: str, skip: int = 0, limit: int = 20
+    ) -> list[Article]:
+        """
+        Takip edilen yazarların ve etiketlerin son yazılarını getirir.
+        Beğeni/okuma sayısına göre sıralar.
+        """
+        from sqlalchemy import or_, desc, case
+
+        # Takip edilen yazar ID'leri
+        follow_sub = select(Follow.following_id).where(Follow.follower_id == user_id)
+        # Takip edilen etiket ID'leri
+        tag_follow_sub = select(TagFollow.tag_id).where(TagFollow.user_id == user_id)
+        # Takip edilen etiketlere sahip makale ID'leri
+        article_tag_sub = select(ArticleTag.article_id).where(
+            ArticleTag.tag_id.in_(tag_follow_sub)
+        )
+
+        score_expr = (
+            Article.clap_count * 2 +
+            Article.view_count * 0.5
+        ).label("score")
+
+        q = (
+            select(Article, score_expr)
+            .where(Article.status == ArticleStatus.PUBLISHED)
+            .where(
+                or_(
+                    Article.author_id.in_(follow_sub),
+                    Article.id.in_(article_tag_sub),
+                )
+            )
+            .order_by(
+                # Takip edilen yazarların yazıları öncelikli
+                case(
+                    (Article.author_id.in_(follow_sub), 1),
+                    else_=0,
+                ).desc(),
+                desc(score_expr),
+                Article.published_at.desc(),
+            )
+            .offset(skip)
+            .limit(limit)
+            .options(
+                selectinload(Article.author),
+                selectinload(Article.tags),
+            )
+        )
+
+        r = await self.db.execute(q)
+        rows = r.all()
+        return [row[0] for row in rows]
+
+    async def get_user_article_flags(
+        self, user_id: str, article_ids: list[str]
+    ) -> dict[str, dict[str, bool]]:
+        """Kullanıcının makaleler için clap/bookmark durumlarını döndürür."""
+        if not article_ids:
+            return {}
+
+        clap_r = await self.db.execute(
+            select(Clap.article_id).where(
+                Clap.user_id == user_id,
+                Clap.article_id.in_(article_ids),
+            )
+        )
+        clapped_ids = {row for row in clap_r.scalars().all()}
+
+        bookmark_r = await self.db.execute(
+            select(ReadingList.article_id).where(
+                ReadingList.user_id == user_id,
+                ReadingList.article_id.in_(article_ids),
+            )
+        )
+        bookmarked_ids = {row for row in bookmark_r.scalars().all()}
+
+        return {
+            aid: {
+                "is_clapped": aid in clapped_ids,
+                "is_bookmarked": aid in bookmarked_ids,
+            }
+            for aid in article_ids
+        }
 
     # ── Yardimcilar ──────────────────────────────────────────────────────────
 

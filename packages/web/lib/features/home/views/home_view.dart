@@ -33,18 +33,27 @@ class HomeView extends GetView<HomeController> {
         return RefreshIndicator(
           onRefresh: controller.refreshFeed,
           color: Theme.of(context).colorScheme.primary,
-          child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: const [
-                _HeroSection(),
-                SizedBox(height: 20),
-                _TabSelector(),
-                SizedBox(height: 16),
-                _MainFeedColumn(),
-              ],
+          child: NotificationListener<ScrollNotification>(
+            onNotification: (scrollNotification) {
+              if (scrollNotification is ScrollEndNotification &&
+                  scrollNotification.metrics.extentAfter < 200) {
+                controller.loadMore();
+              }
+              return false;
+            },
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: const [
+                  _HeroSection(),
+                  SizedBox(height: 20),
+                  _TabSelector(),
+                  SizedBox(height: 16),
+                  _MainFeedColumn(),
+                ],
+              ),
             ),
           ),
         );

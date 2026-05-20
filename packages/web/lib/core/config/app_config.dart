@@ -33,6 +33,7 @@ class ApiEndpoints {
   // Articles
   static const String articles = '$_prefix/articles';
   static const String myArticles = '$_prefix/articles/my';
+  static const String feed = '$_prefix/articles/feed';
 
   // Reading List
   static const String readingList = '$_prefix/reading-list';

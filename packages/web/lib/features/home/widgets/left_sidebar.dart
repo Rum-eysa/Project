@@ -48,11 +48,6 @@ class LeftSidebar extends GetView<HomeController> {
                 label: 'Kaydedilenler',
                 onTap: () => Get.toNamed('/reading-list'),
               ),
-              _SidebarNavItem(
-                icon: Icons.admin_panel_settings_outlined,
-                label: 'Moderasyon (Admin)',
-                onTap: () => Get.toNamed('/moderation'),
-              ),
             ],
           ),
         ),

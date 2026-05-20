@@ -25,6 +25,12 @@ async def lifespan(app: FastAPI):
         await conn.execute(text("ALTER TABLE articles ADD COLUMN IF NOT EXISTS moderation_score DOUBLE PRECISION DEFAULT 0.0 NOT NULL;"))
         await conn.execute(text("ALTER TABLE articles ADD COLUMN IF NOT EXISTS moderation_status VARCHAR(50) DEFAULT 'approved' NOT NULL;"))
         await conn.execute(text("ALTER TABLE articles ADD COLUMN IF NOT EXISTS moderation_reason TEXT;"))
+        await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN DEFAULT FALSE NOT NULL;"))
+        await conn.execute(text("UPDATE users SET is_admin = TRUE WHERE username = 'admin' OR email = 'admin@gmail.com' OR email LIKE 'admin%';"))
+        await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS last_username_change TIMESTAMP WITH TIME ZONE;"))
+        await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS twitter_url VARCHAR(255);"))
+        await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS github_url VARCHAR(255);"))
+        await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS linkedin_url VARCHAR(255);"))
         await conn.execute(text("""
             CREATE TABLE IF NOT EXISTS moderation_settings (
                 id SERIAL PRIMARY KEY,
@@ -39,6 +45,15 @@ async def lifespan(app: FastAPI):
                 reason TEXT NOT NULL,
                 status VARCHAR(50) DEFAULT 'pending' NOT NULL,
                 created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+            );
+        """))
+        await conn.execute(text("""
+            CREATE TABLE IF NOT EXISTS tag_follows (
+                id VARCHAR(36) PRIMARY KEY,
+                user_id VARCHAR(36) REFERENCES users(id) ON DELETE CASCADE,
+                tag_id VARCHAR(36) REFERENCES tags(id) ON DELETE CASCADE,
+                created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT uq_tag_follow UNIQUE (user_id, tag_id)
             );
         """))
     yield

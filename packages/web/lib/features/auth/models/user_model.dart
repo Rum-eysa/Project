@@ -7,6 +7,7 @@ class UserModel {
   final String? photoUrl;
   final bool isActive;
   final bool isVerified;
+  final bool isAdmin;
   final DateTime createdAt;
 
   UserModel({
@@ -18,6 +19,7 @@ class UserModel {
     this.photoUrl,
     required this.isActive,
     required this.isVerified,
+    required this.isAdmin,
     required this.createdAt,
   });
 
@@ -31,6 +33,7 @@ class UserModel {
       photoUrl: json['photo_url'],
       isActive: json['is_active'] ?? true,
       isVerified: json['is_verified'] ?? false,
+      isAdmin: json['is_admin'] ?? false,
       createdAt: DateTime.parse(json['created_at'] ?? DateTime.now().toIso8601String()),
     );
   }
@@ -44,6 +47,7 @@ class UserModel {
     'photo_url': photoUrl,
     'is_active': isActive,
     'is_verified': isVerified,
+    'is_admin': isAdmin,
     'created_at': createdAt.toIso8601String(),
   };
 }

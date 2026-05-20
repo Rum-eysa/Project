@@ -11,7 +11,8 @@ class AuthController extends GetxController {
   final _storage = SecureStorageService();
   final _googleSignIn = GoogleSignIn(
     scopes: ['email', 'profile'],
-    clientId: '1097815908145-hqcka940ek0dlvsl5oic52kie36prr3s.apps.googleusercontent.com',
+    clientId:
+        '1097815908145-hqcka940ek0dlvsl5oic52kie36prr3s.apps.googleusercontent.com',
   );
 
   final isLoading = false.obs;
@@ -77,7 +78,12 @@ class AuthController extends GetxController {
 
   // ─── US-002 Login ────────────────────────────────────────────────────────────
 
-  Future<void> login({required String email, required String password}) async {
+  Future<void> login({
+    required String email,
+    required String password,
+    bool requireAdmin = false,
+    String successRoute = '/home',
+  }) async {
     try {
       isLoading.value = true;
       final response = await _apiClient.post(
@@ -94,7 +100,21 @@ class AuthController extends GetxController {
         await _saveTokens(envelope.data!);
         _apiClient.setAuthToken(envelope.data!.accessToken);
         await _fetchCurrentUser();
-        Get.offAllNamed('/home');
+        final user = currentUser.value;
+        if (requireAdmin && (user == null || !user.isAdmin)) {
+          await _storage.deleteAll();
+          _apiClient.clearAuthToken();
+          currentUser.value = null;
+          isAuthenticated.value = false;
+          Get.snackbar(
+            'Yetkisiz giris',
+            'Bu panele sadece admin yetkisine sahip hesaplar girebilir.',
+            snackPosition: SnackPosition.BOTTOM,
+          );
+          Get.offAllNamed('/admin-login');
+          return;
+        }
+        Get.offAllNamed(successRoute);
       }
     } catch (e) {
       // ErrorInterceptor handle ediyor

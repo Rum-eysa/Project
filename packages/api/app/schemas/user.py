@@ -50,4 +50,5 @@ class UserRead(BaseModel):
     photo_url: Optional[str] = None
     is_active: bool
     is_verified: bool
+    is_admin: bool
     created_at: datetime

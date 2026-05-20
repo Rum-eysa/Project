@@ -56,6 +56,41 @@ async def list_articles(
 
 
 @router.get(
+    "/feed",
+    response_model=ResponseEnvelope[list[ArticleListItem]],
+    summary="US-010 — Kişiselleştirilmiş feed",
+)
+async def personalized_feed(
+    current_user: CurrentUser,
+    db: DBSession,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(20, ge=1, le=100),
+):
+    """
+    Giriş yapmış kullanıcı için:
+    • Takip edilen yazarların son yazıları öncelikli
+    • Beğeni/okuma geçmişine göre sıralama
+    • Sayfalama (infinite scroll)
+    """
+    svc = ArticleService(db)
+    articles = await svc.get_personalized_feed(
+        user_id=current_user.id, skip=skip, limit=limit
+    )
+    article_ids = [a.id for a in articles]
+    flags = await svc.get_user_article_flags(current_user.id, article_ids)
+
+    result = []
+    for a in articles:
+        item = ArticleListItem.model_validate(a)
+        flag = flags.get(a.id, {})
+        item.is_clapped = flag.get("is_clapped", False)
+        item.is_bookmarked = flag.get("is_bookmarked", False)
+        result.append(item)
+
+    return ok(result, meta={"skip": skip, "limit": limit})
+
+
+@router.get(
     "/my",
     response_model=ResponseEnvelope[list[ArticleListItem]],
     summary="Benim makalelerim (taslaklar dahil)",

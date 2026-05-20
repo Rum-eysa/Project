@@ -151,6 +151,8 @@ async def get_moderation_queue(
     current_user: CurrentUser,
     db: DBSession,
 ):
+    if not current_user.is_admin:
+        raise AppException(status_code=403, error_code="FORBIDDEN", message="Yönetici yetkiniz bulunmamaktadır.")
     # Tüm yayınlanmış makaleleri moderasyon risk skoruna göre yüksekten düşüğe doğru sırala
     r = await db.execute(
         select(Article)
@@ -185,6 +187,8 @@ async def get_moderation_ruleset(
     current_user: CurrentUser,
     db: DBSession,
 ):
+    if not current_user.is_admin:
+        raise AppException(status_code=403, error_code="FORBIDDEN", message="Yönetici yetkiniz bulunmamaktadır.")
     mod_svc = ModerationService(db)
     ruleset = await mod_svc.get_or_create_ruleset()
     return ok({"ruleset": ruleset})
@@ -200,6 +204,8 @@ async def update_moderation_ruleset(
     current_user: CurrentUser,
     db: DBSession,
 ):
+    if not current_user.is_admin:
+        raise AppException(status_code=403, error_code="FORBIDDEN", message="Yönetici yetkiniz bulunmamaktadır.")
     mod_svc = ModerationService(db)
     ruleset = await mod_svc.update_ruleset(body.ruleset)
     return ok({"ruleset": ruleset, "message": "Kural seti başarıyla güncellendi."})
@@ -215,6 +221,8 @@ async def remoderate_article(
     current_user: CurrentUser,
     db: DBSession,
 ):
+    if not current_user.is_admin:
+        raise AppException(status_code=403, error_code="FORBIDDEN", message="Yönetici yetkiniz bulunmamaktadır.")
     mod_svc = ModerationService(db)
     success = await mod_svc.moderate_article(article_id)
     if success:
@@ -255,6 +263,8 @@ async def get_moderation_reports(
     current_user: CurrentUser,
     db: DBSession,
 ):
+    if not current_user.is_admin:
+        raise AppException(status_code=403, error_code="FORBIDDEN", message="Yönetici yetkiniz bulunmamaktadır.")
     # Raporları bekleyenler önce gelecek ve en yeni en üstte olacak şekilde getir
     r = await db.execute(
         select(Report)
@@ -306,6 +316,8 @@ async def take_report_action(
     current_user: CurrentUser,
     db: DBSession,
 ):
+    if not current_user.is_admin:
+        raise AppException(status_code=403, error_code="FORBIDDEN", message="Yönetici yetkiniz bulunmamaktadır.")
     r = await db.execute(
         select(Report)
         .where(Report.id == report_id)
@@ -374,6 +386,8 @@ async def get_moderation_users(
     db: DBSession,
     search: Optional[str] = Query(None, description="Arama kelimesi"),
 ):
+    if not current_user.is_admin:
+        raise AppException(status_code=403, error_code="FORBIDDEN", message="Yönetici yetkiniz bulunmamaktadır.")
     stmt = select(User)
     if search:
         search_filter = f"%{search}%"
@@ -413,6 +427,8 @@ async def suspend_moderation_user(
     current_user: CurrentUser,
     db: DBSession,
 ):
+    if not current_user.is_admin:
+        raise AppException(status_code=403, error_code="FORBIDDEN", message="Yönetici yetkiniz bulunmamaktadır.")
     r = await db.execute(select(User).where(User.id == user_id))
     user = r.scalar_one_or_none()
     if not user:
@@ -439,6 +455,8 @@ async def delete_moderation_user(
     current_user: CurrentUser,
     db: DBSession,
 ):
+    if not current_user.is_admin:
+        raise AppException(status_code=403, error_code="FORBIDDEN", message="Yönetici yetkiniz bulunmamaktadır.")
     r = await db.execute(select(User).where(User.id == user_id))
     user = r.scalar_one_or_none()
     if not user:
@@ -575,6 +593,8 @@ async def get_platform_analytics(
     db: DBSession,
     days: int = Query(30, description="Gözlem gün sayısı (7, 30, 90)")
 ):
+    if not current_user.is_admin:
+        raise AppException(status_code=403, error_code="FORBIDDEN", message="Yönetici yetkiniz bulunmamaktadır.")
     # Admin kontrolü
     summary, timeseries = await generate_timeseries_data(db, days)
     return ok(AnalyticsResponse(summary=summary, timeseries=timeseries))
@@ -589,6 +609,8 @@ async def export_platform_analytics(
     db: DBSession,
     days: int = Query(30, description="Gözlem gün sayısı")
 ):
+    if not current_user.is_admin:
+        raise AppException(status_code=403, error_code="FORBIDDEN", message="Yönetici yetkiniz bulunmamaktadır.")
     _, timeseries = await generate_timeseries_data(db, days)
     
     # Bellek içinde CSV dosyası oluştur
