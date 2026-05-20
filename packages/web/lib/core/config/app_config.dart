@@ -1,7 +1,7 @@
 class AppConfig {
   static String get apiBaseUrl {
     final host = Uri.base.host.isEmpty ? '127.0.0.1' : Uri.base.host;
-    return 'http://$host:8000'; 
+    return 'http://$host:8000';
   }
 
   static const int requestTimeout = 30000;
@@ -19,12 +19,14 @@ class ApiEndpoints {
   static const String me = '$_prefix/auth/me';
   static const String forgotPassword = '$_prefix/auth/forgot-password';
   static const String resetPassword = '$_prefix/auth/reset-password';
+  static const String verifyEmail = '$_prefix/auth/verify-email';
   static const String googleLogin = '$_prefix/auth/google';
 
   // Tags
   static const String tags = '$_prefix/tags';
   static const String tagsTrending = '$_prefix/tags/trending';
-  static String tagArticles(String tagName) => '$_prefix/tags/$tagName/articles';
+  static String tagArticles(String tagName) =>
+      '$_prefix/tags/$tagName/articles';
 
   // Users
   static const String myProfile = '$_prefix/users/me';
@@ -47,15 +49,19 @@ class ApiEndpoints {
   static const String aiAssist = '$_prefix/ai/assist';
   static const String moderationQueue = '$_prefix/ai/moderation/queue';
   static const String moderationRuleset = '$_prefix/ai/moderation/ruleset';
-  static String remoderateArticle(String id) => '$_prefix/ai/moderation/remoderate/$id';
+  static String remoderateArticle(String id) =>
+      '$_prefix/ai/moderation/remoderate/$id';
   static String reportArticle(String id) => '$_prefix/articles/$id/report';
   static const String moderationReports = '$_prefix/ai/moderation/reports';
-  static String takeReportAction(String id) => '$_prefix/ai/moderation/reports/$id/action';
+  static String takeReportAction(String id) =>
+      '$_prefix/ai/moderation/reports/$id/action';
   static const String moderationUsers = '$_prefix/ai/moderation/users';
-  static String suspendUser(String id) => '$_prefix/ai/moderation/users/$id/suspend';
+  static String suspendUser(String id) =>
+      '$_prefix/ai/moderation/users/$id/suspend';
   static String deleteUser(String id) => '$_prefix/ai/moderation/users/$id';
   static const String moderationAnalytics = '$_prefix/ai/moderation/analytics';
-  static String exportAnalytics(int days) => '$_prefix/ai/moderation/analytics/export?days=$days';
+  static String exportAnalytics(int days) =>
+      '$_prefix/ai/moderation/analytics/export?days=$days';
 }
 
 class StorageKeys {
@@ -66,13 +72,22 @@ class StorageKeys {
 class TokenResponse {
   final String accessToken;
   final String refreshToken;
+  final bool emailVerificationSent;
+  final String? devVerificationToken;
 
-  TokenResponse({required this.accessToken, required this.refreshToken});
+  TokenResponse({
+    required this.accessToken,
+    required this.refreshToken,
+    this.emailVerificationSent = false,
+    this.devVerificationToken,
+  });
 
   factory TokenResponse.fromJson(Map<String, dynamic> json) {
     return TokenResponse(
       accessToken: json['access_token'] ?? '',
       refreshToken: json['refresh_token'] ?? '',
+      emailVerificationSent: json['email_verification_sent'] ?? false,
+      devVerificationToken: json['dev_verification_token'] as String?,
     );
   }
 }

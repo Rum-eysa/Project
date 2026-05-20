@@ -10,9 +10,11 @@
 //   file_picker: ^8.0.0
 // ============================================================================
 
+import 'dart:async';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:get_storage/get_storage.dart';
 import 'package:get/get.dart';
 import 'package:dio/dio.dart' as dio;
 import '../../../core/config/app_config.dart';
@@ -23,6 +25,15 @@ import '../../home/models/article_model.dart';
 
 class EditorController extends GetxController {
   final _api = ApiClient();
+  final _storage = GetStorage();
+
+  static const _editorDraftKey = 'editor_draft_v1';
+  static const _maxImageBytes = 5 * 1024 * 1024;
+  static const _allowedImageExtensions = {'jpg', 'jpeg', 'png', 'webp'};
+
+  Timer? _autosaveTimer;
+  final lastAutosaveAt = Rxn<DateTime>();
+  String _lastSavedSnapshot = '';
 
   // ── Text controllers ──────────────────────────────────────────────────────
   final titleCtrl = TextEditingController();
@@ -44,8 +55,10 @@ class EditorController extends GetxController {
   final aiInputCtrl = TextEditingController();
   final aiResult = ''.obs;
   final isAiLoading = false.obs;
-  final selectedAiAction = 'suggest_title'.obs; // suggest_title, continue_writing, shorten, change_tone
-  final selectedAiTone = 'professional'.obs; // professional, casual, exciting, empathetic, academic
+  final selectedAiAction = 'suggest_title'
+      .obs; // suggest_title, continue_writing, shorten, change_tone
+  final selectedAiTone = 'professional'
+      .obs; // professional, casual, exciting, empathetic, academic
 
   // Canlı önizleme için aynalar
   final previewTitle = ''.obs;
@@ -71,6 +84,10 @@ class EditorController extends GetxController {
     titleCtrl.addListener(_sync);
     subtitleCtrl.addListener(_sync);
     contentCtrl.addListener(_sync);
+    tagsCtrl.addListener(_sync);
+    _loadLocalDraft();
+    _lastSavedSnapshot = _contentSnapshot();
+    _startAutoSave();
   }
 
   void _sync() {
@@ -114,6 +131,91 @@ class EditorController extends GetxController {
     previewContent.value = '';
   }
 
+  Future<void> _loadLocalDraft() async {
+    if (editingArticle.value != null) return;
+    final saved = _storage.read(_editorDraftKey);
+    if (saved is Map) {
+      titleCtrl.text = saved['title'] as String? ?? titleCtrl.text;
+      subtitleCtrl.text = saved['subtitle'] as String? ?? subtitleCtrl.text;
+      contentCtrl.text = saved['content'] as String? ?? contentCtrl.text;
+      tagsCtrl.text = saved['tags'] as String? ?? tagsCtrl.text;
+      coverImageUrl.value = saved['coverImageUrl'] as String?;
+      _sync();
+      _lastSavedSnapshot = _contentSnapshot();
+    }
+  }
+
+  Future<void> _saveLocalDraft() async {
+    await _storage.write(_editorDraftKey, {
+      'title': titleCtrl.text.trim(),
+      'subtitle': subtitleCtrl.text.trim(),
+      'content': contentCtrl.text.trim(),
+      'tags': tagsCtrl.text.trim(),
+      'coverImageUrl': coverImageUrl.value,
+      'updatedAt': DateTime.now().toIso8601String(),
+    });
+  }
+
+  String _contentSnapshot() {
+    return [
+      titleCtrl.text.trim(),
+      subtitleCtrl.text.trim(),
+      contentCtrl.text.trim(),
+      tagsCtrl.text.trim(),
+      coverImageUrl.value ?? '',
+    ].join('\n---\n');
+  }
+
+  bool _hasUnsavedChanges() => _contentSnapshot() != _lastSavedSnapshot;
+
+  void _startAutoSave() {
+    _autosaveTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (canSave && _hasUnsavedChanges()) {
+        _autoSaveDraft();
+      }
+    });
+  }
+
+  Future<void> _autoSaveDraft() async {
+    await _saveLocalDraft();
+    try {
+      final success = await saveDraft(silent: true);
+      if (success) {
+        _lastSavedSnapshot = _contentSnapshot();
+        lastAutosaveAt.value = DateTime.now();
+      }
+    } catch (_) {
+      // Otomatik kaydetme başarısızsa sessizce bekle.
+    }
+  }
+
+  bool _isAllowedImageFile(PlatformFile file) {
+    final name = file.name.toLowerCase();
+    final ext = name.contains('.') ? name.split('.').last : '';
+    return _allowedImageExtensions.contains(ext);
+  }
+
+  bool _validateImageFile(PlatformFile file) {
+    if (!_isAllowedImageFile(file)) {
+      Get.snackbar(
+        'Geçersiz dosya',
+        'Sadece JPG, PNG veya WEBP uzantılı görseller desteklenir.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+      return false;
+    }
+
+    if (file.size > _maxImageBytes) {
+      Get.snackbar(
+        'Dosya çok büyük',
+        'Görsel boyutu en fazla 5 MB olmalıdır.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+      return false;
+    }
+    return true;
+  }
+
   // ── Markdown yardımcılar ──────────────────────────────────────────────────
 
   /// **bold**, _italic_, `code` gibi inline sarmalamalar
@@ -125,7 +227,7 @@ class EditorController extends GetxController {
     final end = sel.isValid ? sel.end : text.length;
     final selected = hasSelection ? text.substring(start, end) : placeholder;
     final inserted = '$before$selected$after';
-    
+
     final newText = text.replaceRange(start, end, inserted);
     final TextSelection newSelection;
     if (hasSelection) {
@@ -151,14 +253,14 @@ class EditorController extends GetxController {
     final text = contentCtrl.text;
     final start = sel.isValid ? sel.start : text.length;
     final needsNewLine = start > 0 && !text.substring(0, start).endsWith('\n');
-    
+
     final hasSelection = sel.isValid && !sel.isCollapsed;
     final end = sel.isValid ? sel.end : text.length;
     final selected = hasSelection ? text.substring(start, end) : placeholder;
-    
+
     final inserted = '${needsNewLine ? '\n' : ''}$prefix$selected';
     final newText = text.replaceRange(start, end, inserted);
-    
+
     final TextSelection newSelection;
     if (hasSelection) {
       newSelection = TextSelection.collapsed(offset: start + inserted.length);
@@ -207,6 +309,7 @@ class EditorController extends GetxController {
       );
       if (result == null || result.files.isEmpty) return;
       final file = result.files.first;
+      if (!_validateImageFile(file)) return;
       final bytes = file.bytes;
       if (bytes == null) return;
 
@@ -237,6 +340,7 @@ class EditorController extends GetxController {
       );
       if (result == null || result.files.isEmpty) return;
       final file = result.files.first;
+      if (!_validateImageFile(file)) return;
       final bytes = file.bytes;
       if (bytes == null) return;
 
@@ -249,7 +353,10 @@ class EditorController extends GetxController {
       }
     } catch (e) {
       debugPrint('❌ pickCoverImage: $e');
-      Get.snackbar('Hata', 'Görsel seçimi veya yüklemesi sırasında bir hata oluştu: $e');
+      Get.snackbar(
+        'Hata',
+        'Görsel seçimi veya yüklemesi sırasında bir hata oluştu: $e',
+      );
     } finally {
       isUploadingImage.value = false;
     }
@@ -278,15 +385,19 @@ class EditorController extends GetxController {
   }
 
   // ── Kaydet / Yayınla ──────────────────────────────────────────────────────
-  Future<bool> saveDraft() async =>
-      isEditMode ? _update(publish: false) : _create(publish: false);
+  Future<bool> saveDraft({bool silent = false}) async => isEditMode
+      ? _update(publish: false, showSnackbar: !silent)
+      : _create(publish: false, showSnackbar: !silent);
 
   Future<bool> publish() async =>
       isEditMode ? _update(publish: true) : _create(publish: true);
 
-  Future<bool> _create({required bool publish}) async {
+  Future<bool> _create({
+    required bool publish,
+    bool showSnackbar = true,
+  }) async {
     if (!Get.isRegistered<ArticleController>()) return false;
-    return Get.find<ArticleController>().createArticle(
+    final success = await Get.find<ArticleController>().createArticle(
       title: titleCtrl.text.trim(),
       subtitle: subtitleCtrl.text.trim().isEmpty
           ? null
@@ -295,15 +406,26 @@ class EditorController extends GetxController {
       coverImageUrl: coverImageUrl.value,
       tagNames: parsedTags,
       publish: publish,
+      showSnackbar: showSnackbar,
     );
+    if (success) {
+      final created = Get.find<ArticleController>().lastCreatedArticle.value;
+      if (created != null) {
+        editingArticle.value = created;
+      }
+    }
+    return success;
   }
 
-  Future<bool> _update({required bool publish}) async {
+  Future<bool> _update({
+    required bool publish,
+    bool showSnackbar = true,
+  }) async {
     final article = editingArticle.value;
     if (article == null || !Get.isRegistered<ArticleController>()) {
       return false;
     }
-    return Get.find<ArticleController>().updateArticle(
+    final success = await Get.find<ArticleController>().updateArticle(
       id: article.id,
       title: titleCtrl.text.trim(),
       subtitle: subtitleCtrl.text.trim().isEmpty
@@ -313,7 +435,15 @@ class EditorController extends GetxController {
       coverImageUrl: coverImageUrl.value,
       tagNames: parsedTags,
       publish: publish,
+      showSnackbar: showSnackbar,
     );
+    if (success && Get.isRegistered<ArticleController>()) {
+      final updated = Get.find<ArticleController>().lastCreatedArticle.value;
+      if (updated != null && updated.id == article.id) {
+        editingArticle.value = updated;
+      }
+    }
+    return success;
   }
 
   // ── AI Assistant Helper Methods ───────────────────────────────────────────
@@ -327,10 +457,10 @@ class EditorController extends GetxController {
 
     try {
       isAiLoading.value = true;
-      final response = await _api.post(ApiEndpoints.aiAssist, data: {
-        'action': 'summarize_subtitle',
-        'text': contentText,
-      });
+      final response = await _api.post(
+        ApiEndpoints.aiAssist,
+        data: {'action': 'summarize_subtitle', 'text': contentText},
+      );
 
       final envelope = ResponseEnvelope<Map<String, dynamic>>.fromJson(
         response.data,
@@ -377,7 +507,7 @@ class EditorController extends GetxController {
     final text = contentCtrl.text;
     final start = sel.isValid ? sel.start : text.length;
     final end = sel.isValid ? sel.end : text.length;
-    
+
     contentCtrl.value = TextEditingValue(
       text: text.replaceRange(start, end, newText),
       selection: TextSelection.collapsed(offset: start + newText.length),
@@ -408,7 +538,10 @@ class EditorController extends GetxController {
   Future<void> runAiAssist() async {
     final inputText = aiInputCtrl.text.trim();
     if (inputText.isEmpty) {
-      Get.snackbar('Uyarı', 'Lütfen AI için bir metin girin veya editörden metin seçin.');
+      Get.snackbar(
+        'Uyarı',
+        'Lütfen AI için bir metin girin veya editörden metin seçin.',
+      );
       return;
     }
 
@@ -419,10 +552,14 @@ class EditorController extends GetxController {
       final requestData = {
         'action': selectedAiAction.value,
         'text': inputText,
-        if (selectedAiAction.value == 'change_tone') 'tone': selectedAiTone.value,
+        if (selectedAiAction.value == 'change_tone')
+          'tone': selectedAiTone.value,
       };
 
-      final response = await _api.post(ApiEndpoints.aiAssist, data: requestData);
+      final response = await _api.post(
+        ApiEndpoints.aiAssist,
+        data: requestData,
+      );
       final envelope = ResponseEnvelope<Map<String, dynamic>>.fromJson(
         response.data,
         (json) => json as Map<String, dynamic>,
@@ -453,6 +590,7 @@ class EditorController extends GetxController {
 
   @override
   void onClose() {
+    _autosaveTimer?.cancel();
     titleCtrl.removeListener(_sync);
     subtitleCtrl.removeListener(_sync);
     contentCtrl.removeListener(_sync);

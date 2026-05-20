@@ -9,70 +9,134 @@ import 'package:get/get.dart';
 import '../controllers/home_controller.dart';
 import '../../../core/widgets/shared_widgets.dart';
 import '../../tags/models/tag_model.dart';
+import '../../auth/controllers/auth_controller.dart';
 
 class LeftSidebar extends GetView<HomeController> {
   const LeftSidebar({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _SidebarCard(
-          title: 'Keşfet',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _SidebarNavItem(
-                icon: Icons.home_outlined,
-                label: 'Ana Sayfa',
-                onTap: () => controller.switchTab(FeedTab.forYou),
+    return Obx(() {
+      final authCtrl = Get.find<AuthController>();
+      final isAuth = authCtrl.isAuthenticated.value;
+
+      return SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _SidebarCard(
+              title: 'Keşfet',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _SidebarNavItem(
+                    icon: Icons.home_outlined,
+                    label: 'Ana Sayfa',
+                    onTap: () => controller.switchTab(FeedTab.forYou),
+                  ),
+                  _SidebarNavItem(
+                    icon: Icons.people_outline,
+                    label: 'Takipler',
+                    onTap: () => controller.switchTab(FeedTab.following),
+                  ),
+                  _SidebarNavItem(
+                    icon: Icons.trending_up_outlined,
+                    label: 'Trend',
+                    onTap: () => controller.switchTab(FeedTab.trending),
+                  ),
+                  _SidebarNavItem(
+                    icon: Icons.label_outline,
+                    label: 'Etiket Keşfi',
+                    onTap: () => Get.toNamed('/tags'),
+                  ),
+                  _SidebarNavItem(
+                    icon: Icons.bookmark_border,
+                    label: 'Kaydedilenler',
+                    onTap: () => Get.toNamed('/reading-list'),
+                  ),
+                  // US-032 Admin panel linki
+                  if (isAuth && (authCtrl.currentUser.value?.isAdmin ?? false))
+                    _SidebarNavItem(
+                      icon: Icons.shield_outlined,
+                      label: 'Moderasyon (Admin)',
+                      onTap: () => Get.toNamed('/moderation'),
+                    ),
+                ],
               ),
-              _SidebarNavItem(
-                icon: Icons.people_outline,
-                label: 'Takipler',
-                onTap: () => controller.switchTab(FeedTab.following),
+            ),
+            const SizedBox(height: 18),
+            _SidebarCard(
+              title: 'Popüler etiketler',
+              child: Obx(
+                () => Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: controller.trendingTags
+                      .take(6)
+                      .map(
+                        (TagModel tag) => TagChip(
+                          label: tag.name,
+                          onTap: () => controller.onTagTapped(tag),
+                        ),
+                      )
+                      .toList(),
+                ),
               ),
-              _SidebarNavItem(
-                icon: Icons.trending_up_outlined,
-                label: 'Trend',
-                onTap: () => controller.switchTab(FeedTab.trending),
-              ),
-              _SidebarNavItem(
-                icon: Icons.label_outline,
-                label: 'Etiket Keşfi',
-                onTap: () => Get.toNamed('/tags'),
-              ),
-              _SidebarNavItem(
-                icon: Icons.bookmark_border,
-                label: 'Kaydedilenler',
-                onTap: () => Get.toNamed('/reading-list'),
+            ),
+            // US-004: Oturum açıksa hızlı çıkış kısayolu
+            if (isAuth) ...[
+              const SizedBox(height: 18),
+              _SidebarCard(
+                title: 'Hesap',
+                child: Column(
+                  children: [
+                    _SidebarNavItem(
+                      icon: Icons.person_outline,
+                      label: 'Profilim',
+                      onTap: () => Get.toNamed('/profile'),
+                    ),
+                    _SidebarNavItem(
+                      icon: Icons.logout,
+                      label: 'Çıkış Yap',
+                      onTap: () => _showLogoutDialog(context, authCtrl),
+                    ),
+                  ],
+                ),
               ),
             ],
-          ),
+          ],
         ),
-        const SizedBox(height: 18),
-        _SidebarCard(
-          title: 'Popüler etiketler',
-          child: Obx(
-            () => Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: controller.trendingTags
-                  .take(6)
-                  .map(
-                    (TagModel tag) => TagChip(
-                      // UI'da görünen ad: tag.name  ("Yapay Zeka")
-                      label: tag.name,
-                      // Navigasyonda slug kullanılır  ("yapay-zeka")
-                      onTap: () => controller.onTagTapped(tag),
-                    ),
-                  )
-                  .toList(),
-            ),
-          ),
+      );
+    });
+  }
+
+  static void _showLogoutDialog(BuildContext context, AuthController auth) {
+    showDialog<String>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Çıkış Yap'),
+        content: const Text(
+          'Bu cihazdan mı, yoksa tüm cihazlardan mı çıkış yapmak istiyorsunuz?',
         ),
-      ],
+        actions: [
+          TextButton(onPressed: () => Get.back(), child: const Text('İptal')),
+          TextButton(
+            onPressed: () {
+              Get.back();
+              auth.logout();
+            },
+            child: const Text('Bu Cihazdan'),
+          ),
+          FilledButton(
+            onPressed: () {
+              Get.back();
+              auth.logoutAll();
+            },
+            child: const Text('Tüm Cihazlar'),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -33,7 +33,7 @@ class AuthService:
     # ── US-001: Kayit ────────────────────────────────────────────────────────
 
     async def register(self, req: RegisterRequest) -> TokenResponse:
-        """E-posta ve sifre ile yeni kullanici olusturur."""
+        """US-001: E-posta ve sifre ile yeni kullanici olusturur."""
         # Duplicate kontrol
         existing_email = await self.db.execute(
             select(User).where(User.email == req.email)
@@ -47,19 +47,37 @@ class AuthService:
         if existing_username.scalar_one_or_none():
             raise ConflictException("Bu kullanici adi zaten alinmis.")
 
-        # Kullanici olustur
+        # US-001: E-posta dogrulama JTI’si olustur
+        verification_jti = str(uuid.uuid4())
+
+        # Kullanici olustur (is_verified=False; dogrulama maili gonderilecek)
         user = User(
             id=str(uuid.uuid4()),
             email=req.email,
             username=req.username.lower(),
             hashed_password=hash_password(req.password),
             display_name=req.display_name or req.username,
-            is_verified=True,  # Simdilik dogrulanmis kabul et; ileride email dogrulama eklenecek
+            is_verified=False,
+            email_verification_jti=verification_jti,
         )
         self.db.add(user)
         await self.db.flush()
 
-        return await self._issue_tokens(user)
+        # US-001: Dogrulama token’i (24 saat gecerli)
+        verification_token = create_access_token(
+            data={"sub": user.id, "purpose": "email_verification", "jti": verification_jti},
+            expires_delta=timedelta(hours=24),
+        )
+
+        # Prod'da burada e-posta gonderi̇lecek; dev modunda token response'a ekleniyor
+        logger.info(f"[US-001] Dogrulama tokeni olusturuldu. user_id={user.id}")
+
+        tokens = await self._issue_tokens(user)
+        tokens.email_verification_sent = True
+        if settings.DEBUG:
+            tokens.dev_verification_token = verification_token
+
+        return tokens
 
     # ── US-002: Giris ────────────────────────────────────────────────────────
 
@@ -79,32 +97,32 @@ class AuthService:
     # ── US-002: Google OAuth ──────────────────────────────────────────────────
 
     async def login_with_google(self, google_token: str) -> TokenResponse:
-        """Google ID token ile kimlik dogrulamasi yapar ve token cifti uretir."""
+        """US-002: Google ID token ile kimlik dogrulamasi yapar ve token cifti uretir."""
         try:
             user_info = await self._validate_google_token(google_token)
         except Exception as e:
-            logger.error(f"Google token validation error: {str(e)}")
+            logger.error(f"[US-002] Google token validation error: {str(e)}")
             raise UnauthorizedException("Gecersiz Google token.")
 
         email = user_info.get("email")
         if not email:
             raise UnauthorizedException("Google hesabinda e-posta bulunmuyor.")
 
-        # Kullanici bul ya da olustur
+        # US-002: Kullanici bul ya da olustur (mevcut hesapla merge)
         r = await self.db.execute(select(User).where(User.email == email))
         user = r.scalar_one_or_none()
 
         if not user:
-            # Yeni kullanici olustur
-            username = email.split("@")[0]
-            # Unique username'e donustur (conflict olabilir)
-            base_username = username
+            # — Yeni kullanici olustur —
+            # Gecersiz karakter iceren prefix'leri temizle
+            username = re.sub(r'[^a-z0-9_]', '', email.split("@")[0].lower()) or "user"
+            base_username = username[:28]
             counter = 1
             while True:
-                r = await self.db.execute(
+                r2 = await self.db.execute(
                     select(User).where(User.username == username)
                 )
-                if not r.scalar_one_or_none():
+                if not r2.scalar_one_or_none():
                     break
                 username = f"{base_username}{counter}"
                 counter += 1
@@ -114,50 +132,62 @@ class AuthService:
                 email=email,
                 username=username,
                 display_name=user_info.get("name", username),
-                hashed_password="",  # Google hesapi icin sifre yok
+                hashed_password="",  # Google hesabi icin sifre yok
+                photo_url=user_info.get("picture"),  # Profil resmi
                 is_active=True,
+                is_verified=True,  # Google = e-posta zaten dogrulandi
             )
             self.db.add(user)
             await self.db.flush()
-            logger.info(f"New user created via Google OAuth: {user.id}")
+            logger.info(f"[US-002] Yeni kullanici Google OAuth ile olusturuldu: {user.id}")
         else:
-            # Varolan kullaniciyi guncelle
+            # — Mevcut hesapla merge (US-002) —
             if user_info.get("name") and not user.display_name:
                 user.display_name = user_info["name"]
+            # Google profil resmini guncelle (henuz yoksa)
+            if user_info.get("picture") and not user.photo_url:
+                user.photo_url = user_info["picture"]
+            # Google ile giris = e-posta dogrulanmis sayilir
+            if not user.is_verified:
+                user.is_verified = True
             if not user.is_active:
                 user.is_active = True
             await self.db.flush()
+            logger.info(f"[US-002] Mevcut kullanici Google OAuth ile giris yapti: {user.id}")
 
         return await self._issue_tokens(user)
 
     async def _validate_google_token(self, token: str) -> dict:
-        """Google ID token'ini dogrular ve user info'yu cikartir."""
+        """US-002: Google ID token'ini oauth2.googleapis.com/tokeninfo ile dogrular."""
         if not settings.GOOGLE_CLIENT_ID:
             raise UnauthorizedException("Google OAuth sunucu tarafinda yapilandirilmamis.")
 
         try:
-            async with httpx.AsyncClient() as client:
-                response = await client.get(
-                    "https://www.googleapis.com/oauth2/v1/tokeninfo",
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                resp = await client.get(
+                    "https://oauth2.googleapis.com/tokeninfo",
                     params={"id_token": token},
                 )
 
-            if response.status_code != 200:
+            if resp.status_code != 200:
+                logger.warning(f"[US-002] Google tokeninfo {resp.status_code}: {resp.text[:200]}")
                 raise UnauthorizedException("Google token dogrulamasi basarisiz.")
 
-            token_info = response.json()
+            token_info = resp.json()
 
-            # Token'i dogrula
-            if token_info.get("aud") != settings.GOOGLE_CLIENT_ID:
+            # Audience dogrulamasi: 'aud' veya 'azp' Flutter client ID ile eslesmeli
+            audience = token_info.get("aud") or token_info.get("azp")
+            if audience != settings.GOOGLE_CLIENT_ID:
+                logger.warning(f"[US-002] Token audience mismatch: {audience}")
                 raise UnauthorizedException("Token audience'i eslesmediyor.")
 
-            # Boyle bir dogrulama endpoint'i yok, token info'dan al
-            token_info["email"] = token_info.get("email")
-            token_info["name"] = token_info.get("name")
+            # E-posta dogrulanmis olmali
+            if token_info.get("email_verified") not in (True, "true"):
+                raise UnauthorizedException("Google e-posta adresi dogrulanmamis.")
 
             return token_info
         except httpx.RequestError as e:
-            logger.error(f"Google API request error: {str(e)}")
+            logger.error(f"[US-002] Google API request error: {str(e)}")
             raise UnauthorizedException("Google dogrulama servisi erisilemedi.")
 
     # ── US-004: Cikis ────────────────────────────────────────────────────────
@@ -213,9 +243,11 @@ class AuthService:
 
     async def forgot_password(self, email: str) -> str:
         """
-        Sifre sifirlama token'i uretir.
-        Gercek uygulamada bu token e-posta ile gonderilir.
-        Simdilik response'da donuyor (gelistirme kolayligi icin).
+        US-003: Sifre sifirlama token'i uretir.
+        - Token 24 saat gecerlidir (US-003 gerekliligi).
+        - Her yeni istek onceki aktif token'lari gecersiz kilar (tek kullanimlik).
+        - Gercek uygulamada bu token e-posta ile gonderilir.
+        - Dev modunda response'da dogrudan doner.
         """
         r = await self.db.execute(select(User).where(User.email == email))
         user = r.scalar_one_or_none()
@@ -224,15 +256,23 @@ class AuthService:
         if not user:
             return "KULLANICI_YOK"
 
-        # 1 saatlik sifre sifirlama token'i
+        # Onceki sifre sifirlama token'larini iptal et (tek kullanimlik) + yeni JTI uret
+        jti = str(uuid.uuid4())
+
+        # 24 saatlik sifre sifirlama token'i — JTI ile tek kullanimlik (US-003)
         reset_token = create_access_token(
-            data={"sub": user.id, "purpose": "password_reset"},
-            expires_delta=timedelta(hours=1),
+            data={"sub": user.id, "purpose": "password_reset", "jti": jti},
+            expires_delta=timedelta(hours=24),
         )
+
+        # Gecerli JTI'yi kullaniciya kaydet (onceki token'i otomatik geçersiz kilar)
+        user.password_reset_jti = jti
+        await self.db.flush()
+
         return reset_token
 
     async def reset_password(self, token: str, new_password: str) -> None:
-        """Token gecerliyse sifreyi sifirlar."""
+        """US-003: Token gecerliyse sifreyi sifirlar. Token tek kullanimlidir."""
         payload = decode_token(token)
 
         if not payload or payload.get("purpose") != "password_reset":
@@ -242,7 +282,14 @@ class AuthService:
         if not user:
             raise NotFoundException("Kullanici")
 
+        # Tek kullanimlik kontrol: JTI eslesiyor mu?
+        token_jti = payload.get("jti")
+        if not token_jti or user.password_reset_jti != token_jti:
+            raise UnauthorizedException("Bu sifirlama baglantisi daha once kullanilmis veya gecersiz kilindi.")
+
         user.hashed_password = hash_password(new_password)
+        # JTI'yi temizle — token artik tek kullanimlik olarak tuketildi
+        user.password_reset_jti = None
         # Tum refresh token'lari iptal et (sifre degisince tum oturumlar kapanir)
         await self.logout_all(user.id)
         await self.db.flush()
@@ -258,6 +305,27 @@ class AuthService:
         if not user or not user.is_active:
             raise UnauthorizedException("Kullanici bulunamadi.")
         return user
+
+    # ── US-001: E-posta dogrulama ──────────────────────────────────────────────
+
+    async def verify_email(self, token: str) -> None:
+        """US-001: E-posta dogrulama token’ini dogrular ve is_verified=True yapılır."""
+        payload = decode_token(token)
+        if not payload or payload.get("purpose") != "email_verification":
+            raise UnauthorizedException("Gecersiz veya suresi dolmus dogrulama baglantisi.")
+
+        user = await self.db.get(User, payload["sub"])
+        if not user:
+            raise UnauthorizedException("Kullanici bulunamadi.")
+
+        token_jti = payload.get("jti")
+        if not token_jti or user.email_verification_jti != token_jti:
+            raise UnauthorizedException("Bu dogrulama baglantisi daha once kullanilmis veya gecersiz kilindi.")
+
+        user.is_verified = True
+        user.email_verification_jti = None  # Tek kullanimlik: kullandiktan sonra temizle
+        await self.db.flush()
+        logger.info(f"[US-001] E-posta dogrulandi. user_id={user.id}")
 
     # ── Yardimci ────────────────────────────────────────────────────────────
 

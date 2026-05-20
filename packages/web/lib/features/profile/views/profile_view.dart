@@ -32,7 +32,10 @@ class ProfileView extends StatelessWidget {
     final controller = Get.isRegistered<ProfileController>(tag: tag)
         ? Get.find<ProfileController>(tag: tag)
         : Get.put(
-            ProfileController(isOwnProfile: isOwnProfile, usernameParam: userId),
+            ProfileController(
+              isOwnProfile: isOwnProfile,
+              usernameParam: userId,
+            ),
             tag: tag,
           );
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -264,7 +267,9 @@ class _ProfileHeader extends StatelessWidget {
           // Biyografi
           Obx(
             () => Text(
-              ctrl.bio.value.isEmpty ? 'Henüz biyografi eklenmemiş.' : ctrl.bio.value,
+              ctrl.bio.value.isEmpty
+                  ? 'Henüz biyografi eklenmemiş.'
+                  : ctrl.bio.value,
               style: TextStyle(
                 fontSize: 14,
                 height: 1.5,
@@ -449,10 +454,37 @@ class _ProfileActionsCard extends StatelessWidget {
             subtitle:
                 'Tüm cihazlardan çıkış yapabilir veya hesabı kapatabilirsin',
             icon: Icons.logout,
-            onTap: () {
-              final auth = Get.find<AuthController>();
+            onTap: () => _showLogoutDialog(context),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static void _showLogoutDialog(BuildContext context) {
+    final auth = Get.find<AuthController>();
+    showDialog<String>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Çıkış Yap'),
+        content: const Text(
+          'Bu cihazdan mı, yoksa tüm cihazlardan mı çıkış yapmak istiyorsunuz?',
+        ),
+        actions: [
+          TextButton(onPressed: () => Get.back(), child: const Text('İptal')),
+          TextButton(
+            onPressed: () {
+              Get.back();
               auth.logout();
             },
+            child: const Text('Bu Cihazdan Çıkış'),
+          ),
+          FilledButton(
+            onPressed: () {
+              Get.back();
+              auth.logoutAll();
+            },
+            child: const Text('Tüm Cihazlardan Çıkış'),
           ),
         ],
       ),

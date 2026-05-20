@@ -22,6 +22,9 @@ class AuthController extends GetxController {
   final resetEmailSent = false.obs;
   final resetToken = RxnString();
   final passwordResetSuccess = false.obs;
+  // US-001: Kayit sonrasi dogrulama maili durumu
+  final registrationEmailSent = false.obs;
+  final devVerificationToken = RxnString();
 
   @override
   Future<void> onInit() async {
@@ -67,7 +70,10 @@ class AuthController extends GetxController {
         await _saveTokens(envelope.data!);
         _apiClient.setAuthToken(envelope.data!.accessToken);
         await _fetchCurrentUser();
-        Get.offAllNamed('/home');
+        // US-001: Dogrulama maili gonderildi — basari ekranina git
+        registrationEmailSent.value = envelope.data!.emailVerificationSent;
+        devVerificationToken.value = envelope.data!.devVerificationToken;
+        Get.offAllNamed('/register-success');
       }
     } catch (e) {
       // ErrorInterceptor snackbar'ı zaten gösteriyor
@@ -127,13 +133,13 @@ class AuthController extends GetxController {
     try {
       isLoading.value = true;
       final account = await _googleSignIn.signIn();
-      if (account == null) return;
+      if (account == null) return; // Kullanici secim ekranini kapatti
 
       final auth = await account.authentication;
       final idToken = auth.idToken;
       if (idToken == null) {
         Get.snackbar(
-          'Google ile giriş',
+          'Google ile Giriş',
           'Google kimlik doğrulama tokenı alınamıyor.',
           snackPosition: SnackPosition.BOTTOM,
         );
@@ -157,10 +163,13 @@ class AuthController extends GetxController {
         Get.offAllNamed('/home');
       }
     } catch (e) {
-      if (e is Exception) {
+      // ErrorInterceptor API hatalarını zaten gosteriyor;
+      // Google Sign-In hatalarını buraya yakala
+      final msg = e.toString().replaceFirst('Exception: ', '');
+      if (!msg.contains('DioException') && !msg.contains('http')) {
         Get.snackbar(
-          'Google ile giriş',
-          e.toString(),
+          'Google ile Giriş',
+          msg.isNotEmpty ? msg : 'Google girişi tamamlanamadı.',
           snackPosition: SnackPosition.BOTTOM,
         );
       }

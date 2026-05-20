@@ -70,7 +70,12 @@ class _RegisterViewState extends State<RegisterView> {
                 keyboardType: TextInputType.emailAddress,
                 validator: (v) {
                   if (v == null || v.isEmpty) return 'E-posta gerekli';
-                  if (!v.contains('@')) return 'Geçerli e-posta girin';
+                  final emailRegex = RegExp(
+                    r'^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$',
+                  );
+                  if (!emailRegex.hasMatch(v)) {
+                    return 'Geçerli bir e-posta girin';
+                  }
                   return null;
                 },
               ),
@@ -133,22 +138,93 @@ class _RegisterViewState extends State<RegisterView> {
                   ),
                 if (_currentStep > 0) const SizedBox(width: 16),
                 Expanded(
-                  child: PrimaryButton(
-                    label: _currentStep < 2 ? 'İleri' : 'Kayıt Ol',
-                    onPressed: () {
-                      if (_formKey.currentState!.validate()) {
-                        if (_currentStep < 2) {
-                          setState(() => _currentStep++);
-                        } else {
-                          authCtrl.register(
-                            email: emailCtrl.text.trim(),
-                            username: usernameCtrl.text.trim(),
-                            password: passwordCtrl.text,
-                            displayName: displayNameCtrl.text.trim(),
-                          );
-                        }
-                      }
-                    },
+                  child: Obx(
+                    () => PrimaryButton(
+                      label: _currentStep < 2 ? 'İleri' : 'Kayıt Ol',
+                      isLoading: authCtrl.isLoading.value,
+                      onPressed: authCtrl.isLoading.value
+                          ? null
+                          : () {
+                              if (_formKey.currentState!.validate()) {
+                                if (_currentStep < 2) {
+                                  setState(() => _currentStep++);
+                                } else {
+                                  authCtrl.register(
+                                    email: emailCtrl.text.trim(),
+                                    username: usernameCtrl.text.trim(),
+                                    password: passwordCtrl.text,
+                                    displayName: displayNameCtrl.text.trim(),
+                                  );
+                                }
+                              }
+                            },
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            // Google ile hizli kayit
+            const AuthDivider(),
+            const SizedBox(height: 16),
+            Obx(
+              () => OutlinedButton.icon(
+                icon: Container(
+                  width: 24,
+                  height: 24,
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: const Text(
+                    'G',
+                    style: TextStyle(
+                      color: Colors.blue,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                      height: 1.1,
+                    ),
+                  ),
+                ),
+                label: const Text(
+                  'Google ile Kayıt Ol',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFFF0EFF8),
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                  side: const BorderSide(color: Color(0xFF2A2A3A), width: 1.5),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                onPressed: authCtrl.isLoading.value
+                    ? null
+                    : authCtrl.loginWithGoogle,
+              ),
+            ),
+            const SizedBox(height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Text(
+                  'Zaten hesabın var mı?',
+                  style: TextStyle(color: Color(0xFF8B8A9B), fontSize: 14),
+                ),
+                const SizedBox(width: 6),
+                GestureDetector(
+                  onTap: () => Get.offAllNamed('/login'),
+                  child: const Text(
+                    'Giriş Yap',
+                    style: TextStyle(
+                      color: Color(0xFF6C63FF),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],

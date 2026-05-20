@@ -128,10 +128,16 @@ class _EditorViewState extends State<EditorView>
                     _ctrl.insertInline('~~', '~~', placeholder: 'üstü çizili'),
               ),
               _ToolBtn(
-                icon: Icons.title,
-                label: 'Başlık',
+                icon: Icons.format_size,
+                label: 'H1',
                 onPressed: () =>
-                    _ctrl.insertLineBlock('## ', placeholder: 'Başlık'),
+                    _ctrl.insertLineBlock('# ', placeholder: 'başlık'),
+              ),
+              _ToolBtn(
+                icon: Icons.title,
+                label: 'H2',
+                onPressed: () =>
+                    _ctrl.insertLineBlock('## ', placeholder: 'başlık'),
               ),
               _ToolBtn(
                 icon: Icons.format_quote,
@@ -345,7 +351,9 @@ class _EditorViewState extends State<EditorView>
                     style: TextStyle(
                       fontSize: 12,
                       color: isOverLimit ? Colors.red : Colors.grey,
-                      fontWeight: isOverLimit ? FontWeight.bold : FontWeight.normal,
+                      fontWeight: isOverLimit
+                          ? FontWeight.bold
+                          : FontWeight.normal,
                     ),
                   ),
                 );
@@ -366,11 +374,12 @@ class _EditorViewState extends State<EditorView>
                   : () {
                       _ctrl.subtitleCtrl.text = editCtrl.text.trim();
                       Navigator.pop(ctx);
-                      Get.snackbar('Başarılı', 'Özet alt başlık olarak uygulandı!');
+                      Get.snackbar(
+                        'Başarılı',
+                        'Özet alt başlık olarak uygulandı!',
+                      );
                     },
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.deepPurple,
-              ),
+              style: FilledButton.styleFrom(backgroundColor: Colors.deepPurple),
               child: const Text('Onayla ve Uygula'),
             );
           }),
@@ -419,7 +428,9 @@ class _EditorViewState extends State<EditorView>
             Obx(() {
               final loading = _ctrl.isAiLoading.value;
               return TextButton.icon(
-                onPressed: loading ? null : () => _showAiSubtitleDialog(context),
+                onPressed: loading
+                    ? null
+                    : () => _showAiSubtitleDialog(context),
                 icon: loading
                     ? const SizedBox(
                         width: 14,
@@ -429,7 +440,11 @@ class _EditorViewState extends State<EditorView>
                           color: Colors.deepPurple,
                         ),
                       )
-                    : const Icon(Icons.auto_awesome, size: 16, color: Colors.deepPurple),
+                    : const Icon(
+                        Icons.auto_awesome,
+                        size: 16,
+                        color: Colors.deepPurple,
+                      ),
                 label: const Text(
                   'AI ile Özetle',
                   style: TextStyle(
@@ -440,7 +455,10 @@ class _EditorViewState extends State<EditorView>
                 ),
                 style: TextButton.styleFrom(
                   visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                 ),
               );
             }),
@@ -635,21 +653,23 @@ class _EditorViewState extends State<EditorView>
             ),
             actions: [
               // AI Asistanı Aç/Kapat
-              Obx(() => IconButton(
-                icon: Icon(
-                  ctrl.isAiPanelOpen.value 
-                      ? Icons.auto_awesome 
-                      : Icons.auto_awesome_outlined,
-                  color: ctrl.isAiPanelOpen.value ? Colors.deepPurple : null,
+              Obx(
+                () => IconButton(
+                  icon: Icon(
+                    ctrl.isAiPanelOpen.value
+                        ? Icons.auto_awesome
+                        : Icons.auto_awesome_outlined,
+                    color: ctrl.isAiPanelOpen.value ? Colors.deepPurple : null,
+                  ),
+                  tooltip: 'AI Yazı Asistanı',
+                  onPressed: () {
+                    ctrl.isAiPanelOpen.value = !ctrl.isAiPanelOpen.value;
+                    if (ctrl.isAiPanelOpen.value) {
+                      ctrl.loadSelectionToAi();
+                    }
+                  },
                 ),
-                tooltip: 'AI Yazı Asistanı',
-                onPressed: () {
-                  ctrl.isAiPanelOpen.value = !ctrl.isAiPanelOpen.value;
-                  if (ctrl.isAiPanelOpen.value) {
-                    ctrl.loadSelectionToAi();
-                  }
-                },
-              )),
+              ),
               // Taslak kaydet
               IconButton(
                 icon: const Icon(Icons.save_outlined),
@@ -699,7 +719,10 @@ class _EditorViewState extends State<EditorView>
                     width: 380,
                     decoration: BoxDecoration(
                       border: Border(
-                        left: BorderSide(color: context.appColors.border, width: 1),
+                        left: BorderSide(
+                          color: context.appColors.border,
+                          width: 1,
+                        ),
                       ),
                       color: context.appColors.surface,
                     ),
@@ -740,8 +763,8 @@ class _EditorViewState extends State<EditorView>
                   Text(
                     'AI Yazı Asistanı',
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ],
               ),
@@ -773,7 +796,10 @@ class _EditorViewState extends State<EditorView>
                     TextButton.icon(
                       onPressed: _ctrl.loadSelectionToAi,
                       icon: const Icon(Icons.content_paste, size: 12),
-                      label: const Text('Seçileni Çek', style: TextStyle(fontSize: 11)),
+                      label: const Text(
+                        'Seçileni Çek',
+                        style: TextStyle(fontSize: 11),
+                      ),
                       style: TextButton.styleFrom(
                         visualDensity: VisualDensity.compact,
                         padding: EdgeInsets.zero,
@@ -792,7 +818,10 @@ class _EditorViewState extends State<EditorView>
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -807,45 +836,50 @@ class _EditorViewState extends State<EditorView>
                   ),
                 ),
                 const SizedBox(height: 6),
-                Obx(() => DropdownButtonFormField<String>(
-                      initialValue: _ctrl.selectedAiAction.value,
-                      decoration: InputDecoration(
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                Obx(
+                  () => DropdownButtonFormField<String>(
+                    initialValue: _ctrl.selectedAiAction.value,
+                    decoration: InputDecoration(
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
                       ),
-                      style: TextStyle(
-                        color: Theme.of(context).textTheme.bodyMedium?.color,
-                        fontSize: 13,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
                       ),
-                      items: const [
-                        DropdownMenuItem(
-                          value: 'suggest_title',
-                          child: Text('Başlık Öner'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'continue_writing',
-                          child: Text('Devamını Yaz'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'shorten',
-                          child: Text('Metni Kısalt'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'change_tone',
-                          child: Text('Tonunu Değiştir'),
-                        ),
-                      ],
-                      onChanged: (val) {
-                        if (val != null) {
-                          _ctrl.selectedAiAction.value = val;
-                          if (val == 'suggest_title' && _ctrl.aiInputCtrl.text.isEmpty) {
-                            _ctrl.aiInputCtrl.text = _ctrl.contentCtrl.text;
-                          }
+                    ),
+                    style: TextStyle(
+                      color: Theme.of(context).textTheme.bodyMedium?.color,
+                      fontSize: 13,
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'suggest_title',
+                        child: Text('Başlık Öner'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'continue_writing',
+                        child: Text('Devamını Yaz'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'shorten',
+                        child: Text('Metni Kısalt'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'change_tone',
+                        child: Text('Tonunu Değiştir'),
+                      ),
+                    ],
+                    onChanged: (val) {
+                      if (val != null) {
+                        _ctrl.selectedAiAction.value = val;
+                        if (val == 'suggest_title' &&
+                            _ctrl.aiInputCtrl.text.isEmpty) {
+                          _ctrl.aiInputCtrl.text = _ctrl.contentCtrl.text;
                         }
-                      },
-                    )),
+                      }
+                    },
+                  ),
+                ),
                 const SizedBox(height: 16),
 
                 // Ton Seçimi
@@ -871,7 +905,9 @@ class _EditorViewState extends State<EditorView>
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                          ),
                         ),
                         style: TextStyle(
                           color: Theme.of(context).textTheme.bodyMedium?.color,
@@ -926,7 +962,9 @@ class _EditorViewState extends State<EditorView>
                               ),
                             )
                           : const Icon(Icons.auto_awesome, size: 16),
-                      label: Text(loading ? 'Üretiliyor...' : 'Yazı Asistanını Çalıştır'),
+                      label: Text(
+                        loading ? 'Üretiliyor...' : 'Yazı Asistanını Çalıştır',
+                      ),
                       style: FilledButton.styleFrom(
                         backgroundColor: Colors.deepPurple,
                         foregroundColor: Colors.white,
@@ -944,25 +982,33 @@ class _EditorViewState extends State<EditorView>
                   final result = _ctrl.aiResult.value;
                   if (result.isEmpty) return const SizedBox.shrink();
 
-                  final isTitleAction = _ctrl.selectedAiAction.value == 'suggest_title';
+                  final isTitleAction =
+                      _ctrl.selectedAiAction.value == 'suggest_title';
 
                   return Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: Colors.deepPurple.withValues(alpha: 0.04),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.deepPurple.withValues(alpha: 0.2)),
+                      border: Border.all(
+                        color: Colors.deepPurple.withValues(alpha: 0.2),
+                      ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
-                            const Icon(Icons.wb_incandescent_outlined,
-                                size: 16, color: Colors.deepPurple),
+                            const Icon(
+                              Icons.wb_incandescent_outlined,
+                              size: 16,
+                              color: Colors.deepPurple,
+                            ),
                             const SizedBox(width: 6),
                             Text(
-                              isTitleAction ? 'Önerilen Başlıklar' : 'AI Önerisi',
+                              isTitleAction
+                                  ? 'Önerilen Başlıklar'
+                                  : 'AI Önerisi',
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                                 color: Colors.deepPurple,
@@ -972,37 +1018,57 @@ class _EditorViewState extends State<EditorView>
                           ],
                         ),
                         const SizedBox(height: 10),
-                        
+
                         if (isTitleAction) ...[
                           const Text(
                             'Uygulamak istediğiniz başlığa tıklayın:',
-                            style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic),
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontStyle: FontStyle.italic,
+                            ),
                           ),
                           const SizedBox(height: 6),
-                          ...result.split('\n')
+                          ...result
+                              .split('\n')
                               .map((l) => l.trim())
                               .where((l) => l.isNotEmpty)
                               .map((l) {
-                                final cleanTitle = l.replaceFirst(RegExp(r'^\d+[\.\-\)\s]+'), '').trim();
+                                final cleanTitle = l
+                                    .replaceFirst(
+                                      RegExp(r'^\d+[\.\-\)\s]+'),
+                                      '',
+                                    )
+                                    .trim();
                                 return Padding(
                                   padding: const EdgeInsets.only(bottom: 6),
                                   child: InkWell(
                                     onTap: () {
                                       _ctrl.titleCtrl.text = cleanTitle;
-                                      Get.snackbar('Başarılı', 'Başlık uygulandı!');
+                                      Get.snackbar(
+                                        'Başarılı',
+                                        'Başlık uygulandı!',
+                                      );
                                     },
                                     borderRadius: BorderRadius.circular(6),
                                     child: Container(
                                       width: double.infinity,
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 8,
+                                      ),
                                       decoration: BoxDecoration(
                                         color: Colors.white,
                                         borderRadius: BorderRadius.circular(6),
-                                        border: Border.all(color: Colors.grey.shade300),
+                                        border: Border.all(
+                                          color: Colors.grey.shade300,
+                                        ),
                                       ),
                                       child: Text(
                                         cleanTitle,
-                                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w500,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -1033,7 +1099,10 @@ class _EditorViewState extends State<EditorView>
                                 onPressed: () {
                                   _ctrl.replaceSelectedText(result);
                                   _ctrl.aiResult.value = '';
-                                  Get.snackbar('Başarılı', 'Metin editöre uygulandı!');
+                                  Get.snackbar(
+                                    'Başarılı',
+                                    'Metin editöre uygulandı!',
+                                  );
                                 },
                                 style: FilledButton.styleFrom(
                                   visualDensity: VisualDensity.compact,

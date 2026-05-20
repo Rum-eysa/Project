@@ -4,6 +4,7 @@ from app.schemas.base import ResponseEnvelope, ok
 from app.schemas.auth import (
     RegisterRequest, LoginRequest, TokenResponse,
     RefreshRequest, ForgotPasswordRequest, ResetPasswordRequest,
+    VerifyEmailRequest,
 )
 from app.schemas.user import UserRead
 from app.services.auth_service import AuthService
@@ -21,12 +22,26 @@ router = APIRouter()
 )
 async def register(body: RegisterRequest, db: DBSession):
     """
-    Yeni kullanici olusturur ve token cifti doner.
-    Flutter: Kayit basarili olunca dogrudan giris yapilmis sayilir.
+    US-001: Yeni kullanici olusturur, token cifti ve dogrulama maili durumunu doner.
+    - E-posta format dogrulamasi Pydantic tarafindan yapilir.
+    - Sifre: min 8 karakter, 1 buyuk harf, 1 rakam.
+    - Duplicate e-posta 409 Conflict ile reddedilir.
     """
     svc = AuthService(db)
     tokens = await svc.register(body)
     return ok(tokens)
+
+
+@router.post(
+    "/verify-email",
+    response_model=ResponseEnvelope[dict],
+    summary="US-001 — E-posta dogrula",
+)
+async def verify_email(body: VerifyEmailRequest, db: DBSession):
+    """US-001: Dogrulama token'i ile e-postayı dogrular."""
+    svc = AuthService(db)
+    await svc.verify_email(body.token)
+    return ok({"message": "E-posta adresiniz basariyla dogrulandi."})
 
 
 # ── US-002: Giris ──────────────────────────────────────────────────────────────

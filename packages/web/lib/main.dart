@@ -9,6 +9,7 @@ import 'features/home/controllers/home_controller.dart';
 import 'features/backlog/controllers/reading_list_controller.dart';
 import 'features/auth/views/login_view.dart';
 import 'features/auth/views/register_view.dart';
+import 'features/auth/views/register_success_view.dart';
 import 'features/auth/views/forgot_password_view.dart';
 import 'features/auth/views/reset_password_view.dart';
 import 'features/backlog/views/backlog_views.dart';
@@ -208,6 +209,10 @@ class MyApp extends StatelessWidget {
         GetPage(name: '/login', page: () => const LoginView()),
         GetPage(name: '/admin-login', page: () => const AdminLoginView()),
         GetPage(name: '/register', page: () => const RegisterView()),
+        GetPage(
+          name: '/register-success',
+          page: () => const RegisterSuccessView(),
+        ),
         GetPage(
           name: '/forgot-password',
           page: () => const ForgotPasswordView(),

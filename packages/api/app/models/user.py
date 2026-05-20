@@ -28,6 +28,12 @@ class User(Base):
     github_url: Mapped[str | None] = mapped_column(String(255), nullable=True)
     linkedin_url: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
+    # US-003: Tek kullanimlik sifre sifirlama token ID (JTI)
+    password_reset_jti: Mapped[str | None] = mapped_column(String(36), nullable=True)
+
+    # US-001: E-posta dogrulama token ID (JTI)
+    email_verification_jti: Mapped[str | None] = mapped_column(String(36), nullable=True)
+
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()

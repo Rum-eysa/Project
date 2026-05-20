@@ -92,6 +92,7 @@ class ArticleController extends GetxController {
     String? coverImageUrl,
     List<String> tagNames = const [],
     bool publish = false,
+    bool showSnackbar = true,
   }) async {
     try {
       isLoading.value = true;
@@ -127,10 +128,12 @@ class ArticleController extends GetxController {
         if (Get.isRegistered<HomeController>()) {
           await Get.find<HomeController>().refreshFeed();
         }
-        Get.snackbar(
-          'Başarılı',
-          publish ? 'Makale yayınlandı.' : 'Taslak kaydedildi.',
-        );
+        if (showSnackbar) {
+          Get.snackbar(
+            'Başarılı',
+            publish ? 'Makale yayınlandı.' : 'Taslak kaydedildi.',
+          );
+        }
         return true;
       }
     } catch (e) {
@@ -150,6 +153,7 @@ class ArticleController extends GetxController {
     String? coverImageUrl,
     List<String> tagNames = const [],
     bool publish = false,
+    bool showSnackbar = true,
   }) async {
     try {
       isLoading.value = true;
@@ -176,22 +180,28 @@ class ArticleController extends GetxController {
               ? envelope.data!.copyWith(content: content)
               : envelope.data!;
           lastCreatedArticle.value = updated;
-          
-          final index = articles.indexWhere((article) => article.id == updated.id);
+
+          final index = articles.indexWhere(
+            (article) => article.id == updated.id,
+          );
           if (index != -1) {
-             articles[index] = updated;
+            articles[index] = updated;
           } else if (updated.status == ArticleStatus.published) {
-             articles.insert(0, updated);
+            articles.insert(0, updated);
           }
           articles.refresh();
         }
         if (Get.isRegistered<HomeController>()) {
           await Get.find<HomeController>().refreshFeed();
         }
-        Get.snackbar(
-          'Başarılı',
-          publish ? 'Makale güncellendi ve yayınlandı.' : 'Taslak güncellendi.',
-        );
+        if (showSnackbar) {
+          Get.snackbar(
+            'Başarılı',
+            publish
+                ? 'Makale güncellendi ve yayınlandı.'
+                : 'Taslak güncellendi.',
+          );
+        }
         return true;
       }
     } catch (e) {

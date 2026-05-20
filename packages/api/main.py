@@ -5,6 +5,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 import os
+import uuid
 
 from app.core.config import settings
 from app.core.database import engine, Base
@@ -13,6 +14,7 @@ from app.core.exceptions import AppException
 from app.schemas.base import ResponseEnvelope, ErrorDetail
 from app.api.middleware import timing_middleware
 from app.api.v1 import auth, users, articles, comments, notifications, reading_list, search, tags, upload, ai
+from app.core.security import hash_password
 
 import app.models  # noqa: F401
 
@@ -31,6 +33,8 @@ async def lifespan(app: FastAPI):
         await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS twitter_url VARCHAR(255);"))
         await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS github_url VARCHAR(255);"))
         await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS linkedin_url VARCHAR(255);"))
+        await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS password_reset_jti VARCHAR(36);"))
+        await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verification_jti VARCHAR(36);"))
         await conn.execute(text("""
             CREATE TABLE IF NOT EXISTS moderation_settings (
                 id SERIAL PRIMARY KEY,
@@ -56,6 +60,59 @@ async def lifespan(app: FastAPI):
                 CONSTRAINT uq_tag_follow UNIQUE (user_id, tag_id)
             );
         """))
+
+        # ── Seed: Varsayilan kullanicilar (sadece DEBUG modunda, ilk calistirmada) ──
+        if settings.DEBUG:
+            seed_users = [
+                {
+                    "id": str(uuid.uuid4()),
+                    "email": "admin@blogify.com",
+                    "username": "admin",
+                    "display_name": "Admin",
+                    "hashed_password": hash_password("Admin123!"),
+                    "is_admin": True,
+                    "is_verified": True,
+                    "is_active": True,
+                },
+                {
+                    "id": str(uuid.uuid4()),
+                    "email": "user@blogify.com",
+                    "username": "testuser",
+                    "display_name": "Test Kullanici",
+                    "hashed_password": hash_password("User1234!"),
+                    "is_admin": False,
+                    "is_verified": True,
+                    "is_active": True,
+                },
+                {
+                    "id": str(uuid.uuid4()),
+                    "email": "writer@blogify.com",
+                    "username": "writer",
+                    "display_name": "Yazar Hesabi",
+                    "hashed_password": hash_password("Writer123!"),
+                    "is_admin": False,
+                    "is_verified": True,
+                    "is_active": True,
+                },
+            ]
+            for u in seed_users:
+                exists = await conn.execute(
+                    text("SELECT id FROM users WHERE email = :email OR username = :username"),
+                    {"email": u["email"], "username": u["username"]},
+                )
+                if not exists.scalar_one_or_none():
+                    await conn.execute(
+                        text("""
+                            INSERT INTO users
+                              (id, email, username, display_name, hashed_password,
+                               is_admin, is_verified, is_active)
+                            VALUES
+                              (:id, :email, :username, :display_name, :hashed_password,
+                               :is_admin, :is_verified, :is_active)
+                        """),
+                        u,
+                    )
+
     yield
     await engine.dispose()
 
