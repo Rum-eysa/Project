@@ -17,6 +17,7 @@ from app.models.clap import Clap
 from app.models.reading_list import ReadingList
 from app.schemas.article import ArticleCreate, ArticleUpdate
 from app.core.exceptions import NotFoundException, ForbiddenException
+from app.services.notification_service import NotificationService
 from app.utils.reading_time import calculate_reading_time
 
 
@@ -91,6 +92,7 @@ class ArticleService:
             except Exception as e:
                 import logging
                 logging.getLogger("app.articles").error(f"Error in auto-moderation during create: {e}")
+            await self._notify_followers_about_new_article(ret_article)
         return ret_article
 
     # ── US-008: Guncelle ─────────────────────────────────────────────────────
@@ -143,6 +145,7 @@ class ArticleService:
             raise ForbiddenException("Bu makaleyi duzenleme yetkiniz yok.")
         if article.is_deleted:
             raise ForbiddenException("Silinen makale düzenlenemez.")
+        was_published = article.status == ArticleStatus.PUBLISHED
 
         # Güncellenmeden önce geçmişe kaydet
         has_changes = any([
@@ -193,6 +196,8 @@ class ArticleService:
             except Exception as e:
                 import logging
                 logging.getLogger("app.articles").error(f"Error in auto-moderation during update: {e}")
+            if not was_published:
+                await self._notify_followers_about_new_article(ret_article)
         return ret_article
 
     # ── US-008: Sil ──────────────────────────────────────────────────────────
@@ -504,3 +509,18 @@ class ArticleService:
             )
         )
         return r.scalar_one_or_none()
+
+    async def _notify_followers_about_new_article(self, article: Article) -> None:
+        follower_r = await self.db.execute(
+            select(Follow.follower_id).where(Follow.following_id == article.author_id)
+        )
+        notification_svc = NotificationService(self.db)
+        for follower_id in follower_r.scalars().all():
+            await notification_svc.create(
+                user_id=follower_id,
+                notif_type="new_article",
+                title="Yeni makale",
+                message=f"Takip ettiğiniz yazar yeni bir makale yayınladı: {article.title}",
+                related_user_id=article.author_id,
+                related_article_id=article.id,
+            )

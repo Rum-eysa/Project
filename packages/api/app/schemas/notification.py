@@ -18,3 +18,7 @@ class NotificationRead(BaseModel):
 
 class NotificationUpdate(BaseModel):
     is_read: bool
+
+
+class NotificationPreferences(BaseModel):
+    email_notifications_enabled: bool

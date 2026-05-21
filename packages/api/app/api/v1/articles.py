@@ -443,7 +443,7 @@ async def follow_author(
     db: DBSession,
 ):
     svc = FollowService(db)
-    result = await svc.follow(
+    result = await svc.toggle(
         follower_id=current_user.id, following_id=author_id
     )
     return ok(result)

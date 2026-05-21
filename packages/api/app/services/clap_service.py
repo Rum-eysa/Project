@@ -6,6 +6,7 @@ from app.models.clap import Clap
 from app.models.article import Article
 from app.schemas.article import ClapResponse
 from app.core.exceptions import NotFoundException
+from app.services.notification_service import NotificationService
 
 
 class ClapService:
@@ -46,6 +47,16 @@ class ClapService:
             added_count = initial_count
 
         article.clap_count += added_count
+
+        if added_count > 0 and article.author_id != user_id:
+            await NotificationService(self.db).create(
+                user_id=article.author_id,
+                notif_type="clap",
+                title="Yeni clap",
+                message="Makaleniz yeni clap aldı.",
+                related_user_id=user_id,
+                related_article_id=article_id,
+            )
 
         await self.db.flush()
 

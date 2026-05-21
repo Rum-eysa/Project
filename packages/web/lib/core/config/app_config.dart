@@ -31,11 +31,21 @@ class ApiEndpoints {
   // Users
   static const String myProfile = '$_prefix/users/me';
   static const String userProfile = '$_prefix/users';
+  static String followAuthor(String authorId) =>
+      '$_prefix/articles/authors/$authorId/follow';
 
   // Articles
   static const String articles = '$_prefix/articles';
   static const String myArticles = '$_prefix/articles/my';
   static const String feed = '$_prefix/articles/feed';
+  static const String notifications = '$_prefix/notifications/';
+  static const String notificationUnreadCount =
+      '$_prefix/notifications/unread-count';
+  static const String notificationPreferences =
+      '$_prefix/notifications/preferences';
+  static String notification(String id) => '$_prefix/notifications/$id';
+  static const String markAllNotificationsRead =
+      '$_prefix/notifications/mark-all-read';
 
   // Reading List
   static const String readingList = '$_prefix/reading-list';

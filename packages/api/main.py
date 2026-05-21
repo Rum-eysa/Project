@@ -35,6 +35,7 @@ async def lifespan(app: FastAPI):
         await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS linkedin_url VARCHAR(255);"))
         await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS password_reset_jti VARCHAR(36);"))
         await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verification_jti VARCHAR(36);"))
+        await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS email_notifications_enabled BOOLEAN DEFAULT TRUE NOT NULL;"))
         await conn.execute(text("""
             CREATE TABLE IF NOT EXISTS moderation_settings (
                 id SERIAL PRIMARY KEY,

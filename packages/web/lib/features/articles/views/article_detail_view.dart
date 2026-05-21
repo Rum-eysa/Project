@@ -140,9 +140,16 @@ class _ArticleDetailViewState extends State<ArticleDetailView> {
     setState(() => _isBookmarked = !_isBookmarked);
   }
 
-  void _toggleFollow() {
+  Future<void> _toggleFollow() async {
     HapticFeedback.mediumImpact();
+    final previous = _isFollowing;
     setState(() => _isFollowing = !_isFollowing);
+    final success = await Get.find<ArticleController>().followAuthor(
+      _article.author.id,
+    );
+    if (!success && mounted) {
+      setState(() => _isFollowing = previous);
+    }
   }
 
   Future<void> _shareArticle() async {
@@ -183,17 +190,16 @@ class _ArticleDetailViewState extends State<ArticleDetailView> {
               controller: reasonCtrl,
               maxLines: 3,
               decoration: InputDecoration(
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
                 hintText: 'Raporlama nedeninizi giriniz...',
               ),
             ),
           ],
         ),
         actions: [
-          TextButton(
-            onPressed: () => Get.back(),
-            child: const Text('İptal'),
-          ),
+          TextButton(onPressed: () => Get.back(), child: const Text('İptal')),
           ElevatedButton(
             onPressed: () async {
               if (reasonCtrl.text.trim().isEmpty) {
@@ -218,7 +224,8 @@ class _ArticleDetailViewState extends State<ArticleDetailView> {
   }
 
   void _showMoreActions() {
-    final isAuthor = Get.isRegistered<AuthController>() &&
+    final isAuthor =
+        Get.isRegistered<AuthController>() &&
         Get.find<AuthController>().currentUser.value?.id == _article.author.id;
 
     Get.bottomSheet(
@@ -254,7 +261,10 @@ class _ArticleDetailViewState extends State<ArticleDetailView> {
               if (!isAuthor)
                 ListTile(
                   leading: const Icon(Icons.report_outlined, color: Colors.red),
-                  title: const Text('İçeriği Rapor Et', style: TextStyle(color: Colors.red)),
+                  title: const Text(
+                    'İçeriği Rapor Et',
+                    style: TextStyle(color: Colors.red),
+                  ),
                   onTap: () {
                     Get.back();
                     _showReportDialog();
@@ -480,7 +490,9 @@ class ArticleContent extends StatelessWidget {
         codeblockDecoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.1)),
+          border: Border.all(
+            color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.1),
+          ),
         ),
       ),
       // ignore: deprecated_member_use
@@ -504,7 +516,11 @@ class ArticleContent extends StatelessWidget {
                         padding: const EdgeInsets.all(16),
                         child: Text(
                           'Görsel yüklenemedi',
-                          style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6)),
+                          style: TextStyle(
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurface.withValues(alpha: 0.6),
+                          ),
                         ),
                       ),
                     ),
@@ -517,7 +533,9 @@ class ArticleContent extends StatelessWidget {
                       alt,
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.onSurface.withValues(alpha: 0.6),
                       ),
                     ),
                   ),

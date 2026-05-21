@@ -37,6 +37,7 @@ class UserUpdate(BaseModel):
     display_name: Optional[str] = None
     bio: Optional[str] = None
     photo_url: Optional[str] = None
+    email_notifications_enabled: Optional[bool] = None
 
 
 class UserRead(BaseModel):
@@ -51,4 +52,8 @@ class UserRead(BaseModel):
     is_active: bool
     is_verified: bool
     is_admin: bool
+    email_notifications_enabled: bool = True
+    follower_count: int = 0
+    following_count: int = 0
+    is_following: bool = False
     created_at: datetime
