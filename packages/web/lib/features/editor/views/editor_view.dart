@@ -63,7 +63,7 @@ class _EditorViewState extends State<EditorView>
   }
 
   Future<void> _publish() async {
-    if (!_validateBeforeSave()) return;
+    if (!_validateBeforeSave(forPublish: true)) return;
     final ok = await _ctrl.publish();
     if (!ok || !mounted) return;
 
@@ -80,7 +80,7 @@ class _EditorViewState extends State<EditorView>
     }
   }
 
-  bool _validateBeforeSave() {
+  bool _validateBeforeSave({bool forPublish = false}) {
     if (_ctrl.titleCtrl.text.trim().isEmpty) {
       Get.snackbar('Başlık gerekli', 'Yazını kaydetmek için bir başlık gir.');
       return false;
@@ -88,6 +88,23 @@ class _EditorViewState extends State<EditorView>
     if (_ctrl.contentCtrl.text.trim().isEmpty) {
       Get.snackbar('İçerik gerekli', 'Yazını kaydetmek için içerik gir.');
       return false;
+    }
+    if (_ctrl.hasTooManyTags) {
+      Get.snackbar(
+        'Etiket limiti aşıldı',
+        'En fazla 5 etiket kullanabilirsin.',
+      );
+      return false;
+    }
+    if (forPublish) {
+      final titleLength = _ctrl.titleCtrl.text.trim().length;
+      if (titleLength < 10 || titleLength > 100) {
+        Get.snackbar(
+          'Başlık uzunluğu hatası',
+          'Yayınlamak için başlık 10-100 karakter arasında olmalıdır.',
+        );
+        return false;
+      }
     }
     return true;
   }
@@ -488,12 +505,41 @@ class _EditorViewState extends State<EditorView>
         // Etiketler
         TextField(
           controller: _ctrl.tagsCtrl,
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: 'Etiketler',
             hintText: 'flutter, dart, backend',
-            prefixIcon: Icon(Icons.tag_outlined),
+            prefixIcon: const Icon(Icons.tag_outlined),
+            helperText: 'En fazla 5 etiket. Virgülle ayırın.',
           ),
         ),
+        if (_ctrl.hasTooManyTags)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              'En fazla 5 etiket girebilirsin.',
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.error,
+                fontSize: 12,
+              ),
+            ),
+          ),
+
+        const SizedBox(height: 16),
+        Obx(() {
+          final last = _ctrl.lastAutosaveAt.value;
+          final statusText = last == null
+              ? 'Otomatik taslak kaydetme aktif.'
+              : 'Son otomatik kayıt: ${last.toLocal().toIso8601String().split('T').last.split('.').first}';
+          return Align(
+            alignment: Alignment.centerRight,
+            child: Text(
+              statusText,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: context.appColors.textSub),
+            ),
+          );
+        }),
 
         const SizedBox(height: 24),
 

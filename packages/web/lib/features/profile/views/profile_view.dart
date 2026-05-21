@@ -54,7 +54,7 @@ class _ProfileBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tabCount = controller.isOwnProfile ? 4 : 3;
+    final tabCount = controller.isOwnProfile ? 5 : 3;
     return DefaultTabController(
       length: tabCount,
       child: Scaffold(
@@ -131,6 +131,7 @@ class _ProfileBody extends StatelessWidget {
                     tabs: [
                       const Tab(text: 'Yazılar'),
                       const Tab(text: 'En Popüler'),
+                      if (controller.isOwnProfile) const Tab(text: 'Taslaklar'),
                       const Tab(text: 'Kayıtlar'),
                       if (controller.isOwnProfile)
                         const Tab(text: 'İstatistikler'),
@@ -145,17 +146,34 @@ class _ProfileBody extends StatelessWidget {
                   children: [
                     Obx(
                       () => _ArticleTab(
-                        articles: controller.articles.toList(),
+                        articles: controller.articles
+                            .where((a) => a.status == ArticleStatus.published)
+                            .toList(),
                         isOwnProfile: controller.isOwnProfile,
                       ),
                     ),
                     Obx(
                       () => _ArticleTab(
-                        articles: controller.articles.toList()
-                          ..sort((a, b) => b.clapCount.compareTo(a.clapCount)),
+                        articles:
+                            controller.articles
+                                .where(
+                                  (a) => a.status == ArticleStatus.published,
+                                )
+                                .toList()
+                              ..sort(
+                                (a, b) => b.clapCount.compareTo(a.clapCount),
+                              ),
                         isOwnProfile: controller.isOwnProfile,
                       ),
                     ),
+                    if (controller.isOwnProfile)
+                      Obx(
+                        () => _DraftTab(
+                          articles: controller.articles
+                              .where((a) => a.status == ArticleStatus.draft)
+                              .toList(),
+                        ),
+                      ),
                     Obx(
                       () => _SavedTab(
                         articles: controller.savedArticles.toList(),
@@ -822,6 +840,41 @@ class _ArticleTab extends StatelessWidget {
 }
 
 // ── Kayıtlar sekmesi — US-018 ────────────────────────────────────────────────
+
+class _DraftTab extends StatelessWidget {
+  const _DraftTab({required this.articles});
+
+  final List<ArticleModel> articles;
+
+  @override
+  Widget build(BuildContext context) {
+    if (articles.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.note_alt_outlined,
+              size: 40,
+              color: context.appColors.textHint,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Henüz taslak yok',
+              style: TextStyle(color: context.appColors.textSub, fontSize: 14),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Yazını kaydettikçe buraya eklenir.',
+              style: TextStyle(color: context.appColors.textHint, fontSize: 12),
+            ),
+          ],
+        ),
+      );
+    }
+    return _ArticleTab(articles: articles, isOwnProfile: true);
+  }
+}
 
 class _SavedTab extends StatelessWidget {
   const _SavedTab({required this.articles});

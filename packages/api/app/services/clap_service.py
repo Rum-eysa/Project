@@ -9,12 +9,13 @@ from app.core.exceptions import NotFoundException
 
 
 class ClapService:
+    MAX_CLAPS_PER_USER = 50
 
     def __init__(self, db: AsyncSession):
         self.db = db
 
-    async def clap(self, user_id: str, article_id: str) -> ClapResponse:
-        """US-014: Kullanici makaleyi bir kez alkislar; tekrar basarsa geri alir."""
+    async def clap(self, user_id: str, article_id: str, count: int = 1) -> ClapResponse:
+        """US-014: Kullanici makaleye birden fazla clap verebilir; kisi basina max 50."""
         # Makale var mi?
         article = await self.db.get(Article, article_id)
         if not article:
@@ -30,29 +31,29 @@ class ClapService:
         clap = r.scalar_one_or_none()
 
         if clap:
-            await self.db.delete(clap)
-            article.clap_count = max(article.clap_count - 1, 0)
-            user_clap_count = 0
-            is_clapped = False
+            previous_count = clap.count
+            clap.count = min(clap.count + count, self.MAX_CLAPS_PER_USER)
+            added_count = clap.count - previous_count
         else:
+            initial_count = min(count, self.MAX_CLAPS_PER_USER)
             clap = Clap(
                 id=str(uuid.uuid4()),
                 user_id=user_id,
                 article_id=article_id,
-                count=1,
+                count=initial_count,
             )
             self.db.add(clap)
-            article.clap_count += 1
-            user_clap_count = 1
-            is_clapped = True
+            added_count = initial_count
+
+        article.clap_count += added_count
 
         await self.db.flush()
 
         return ClapResponse(
             article_id=article_id,
             total_claps=article.clap_count,
-            user_clap_count=user_clap_count,
-            is_clapped=is_clapped,
+            user_clap_count=clap.count,
+            is_clapped=clap.count > 0,
         )
 
     async def get_user_clap(self, user_id: str, article_id: str) -> int:

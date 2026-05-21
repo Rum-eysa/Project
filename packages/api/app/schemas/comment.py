@@ -1,10 +1,11 @@
 from pydantic import BaseModel, ConfigDict
+from pydantic import Field
 from typing import Optional
 from datetime import datetime
 
 
 class CommentCreate(BaseModel):
-    content: str
+    content: str = Field(..., min_length=1, max_length=1000)
 
 
 class CommentRead(BaseModel):

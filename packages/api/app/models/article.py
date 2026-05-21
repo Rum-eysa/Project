@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from app.models.tag import Tag
     from app.models.clap import Clap
     from app.models.comment import Comment
+    from app.models.article_history import ArticleHistory
 
 
 class ArticleStatus(str, enum.Enum):
@@ -64,6 +65,12 @@ class Article(Base):
         DateTime(timezone=True), nullable=True
     )
 
+    # US-008: Silme (soft delete)
+    is_deleted: Mapped[bool] = mapped_column(default=False, nullable=False, index=True)
+    deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
     # Iliskiler
     author: Mapped["User"] = relationship("User", back_populates="articles")
     tags: Mapped[list["Tag"]] = relationship(
@@ -73,5 +80,8 @@ class Article(Base):
         back_populates="article", cascade="all, delete-orphan"
     )
     comments: Mapped[list["Comment"]] = relationship(
+        back_populates="article", cascade="all, delete-orphan"
+    )
+    edit_history: Mapped[list["ArticleHistory"]] = relationship(
         back_populates="article", cascade="all, delete-orphan"
     )

@@ -6,7 +6,7 @@ from .auth import (
 )
 from .article import (
     ArticleCreate, ArticleRead, ArticleUpdate, ArticleListItem,
-    TagRead, ClapResponse, FollowResponse,
+    TagRead, ClapCreate, ClapResponse, FollowResponse,
 )
 from .ai import AIRequest, AIResponse
 
@@ -16,6 +16,6 @@ __all__ = [
     "RegisterRequest", "LoginRequest", "TokenResponse",
     "RefreshRequest", "ForgotPasswordRequest", "ResetPasswordRequest",
     "ArticleCreate", "ArticleRead", "ArticleUpdate", "ArticleListItem",
-    "TagRead", "ClapResponse", "FollowResponse",
+    "TagRead", "ClapCreate", "ClapResponse", "FollowResponse",
     "AIRequest", "AIResponse",
 ]

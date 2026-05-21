@@ -71,11 +71,18 @@ class EditorController extends GetxController {
 
   bool get isEditMode => editingArticle.value != null;
 
-  List<String> get parsedTags => tagsCtrl.text
+  List<String> get rawTags => tagsCtrl.text
       .split(',')
       .map((t) => t.trim())
       .where((t) => t.isNotEmpty)
       .toList();
+
+  List<String> get parsedTags {
+    final seen = <String>{};
+    return rawTags.where((tag) => seen.add(tag)).take(5).toList();
+  }
+
+  bool get hasTooManyTags => rawTags.length > 5;
 
   // ── Lifecycle ─────────────────────────────────────────────────────────────
   @override

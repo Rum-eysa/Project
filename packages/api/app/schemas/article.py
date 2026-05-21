@@ -43,6 +43,7 @@ class UserPreview(BaseModel):
 
 
 class ArticleBaseRead(BaseModel):
+    """US-009: Okuma süresi tahmini dahil - liste ve detay sayfalarında gösterilir"""
     model_config = ConfigDict(from_attributes=True)
 
     id: str
@@ -52,7 +53,7 @@ class ArticleBaseRead(BaseModel):
     cover_image_url: Optional[str] = None
     slug: Optional[str] = None
     status: ArticleStatus
-    reading_time_minutes: int
+    reading_time_minutes: int = Field(..., description="Ortalama 200 kelime/dk ile hesaplanan okuma süresi (dakika)")
     view_count: int
     clap_count: int
     author: UserPreview
@@ -80,7 +81,25 @@ class ClapResponse(BaseModel):
     is_clapped: bool = True
 
 
+class ClapCreate(BaseModel):
+    count: int = Field(1, ge=1, le=50)
+
+
 class FollowResponse(BaseModel):
     following_id: str
     is_following: bool
     follower_count: int = 0
+
+
+class ArticleReadingTimeInfo(BaseModel):
+    """US-009: Okuma süresi bilgisi - liste ve detay sayfalarında gösterilir"""
+    model_config = ConfigDict(from_attributes=True)
+    
+    article_id: str
+    title: str
+    reading_time_minutes: int = Field(..., description="Okuma süresi (dakika) - 200 kelime/dk hesaplaması")
+    
+    @property
+    def reading_time_formatted(self) -> str:
+        """Okunaklı format: '5 dakika oku'"""
+        return f"{self.reading_time_minutes} dakika oku"

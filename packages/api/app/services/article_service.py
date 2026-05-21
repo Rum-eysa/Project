@@ -3,11 +3,12 @@ import re
 from typing import Optional, List
 from datetime import datetime, timezone, timedelta
 
-from sqlalchemy import select, func, and_
+from sqlalchemy import select, func, and_, desc
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.article import Article, ArticleStatus
+from app.models.article_history import ArticleHistory
 from app.models.tag import Tag
 from app.models.article_tag import ArticleTag
 from app.models.follow import Follow
@@ -16,13 +17,7 @@ from app.models.clap import Clap
 from app.models.reading_list import ReadingList
 from app.schemas.article import ArticleCreate, ArticleUpdate
 from app.core.exceptions import NotFoundException, ForbiddenException
-
-
-def _calculate_reading_time(content: str) -> int:
-    """Ortalama 200 kelime/dakika hesaplamasiyla okuma suresi."""
-    word_count = len(content.split())
-    minutes = max(1, round(word_count / 200))
-    return minutes
+from app.utils.reading_time import calculate_reading_time
 
 
 def _generate_slug(title: str, article_id: str) -> str:
@@ -71,7 +66,7 @@ class ArticleService:
             content=schema.content,
             cover_image_url=schema.cover_image_url,
             status=schema.status,
-            reading_time_minutes=_calculate_reading_time(schema.content),
+            reading_time_minutes=calculate_reading_time(schema.content),
             slug=_generate_slug(schema.title, article_id) if schema.status == ArticleStatus.PUBLISHED else None,
             published_at=now if schema.status == ArticleStatus.PUBLISHED else None,
         )
@@ -100,12 +95,64 @@ class ArticleService:
 
     # ── US-008: Guncelle ─────────────────────────────────────────────────────
 
-    async def update(self, article_id: str, author_id: str, schema: ArticleUpdate) -> Article:
+    async def _save_edit_history(
+        self, article: Article, change_summary: Optional[str] = None
+    ) -> None:
+        """Makale güncellenmeden önce mevcut durumu geçmişe kaydeder (max 10 versiyon)"""
+        # Mevcut versiyon sayısını al
+        r = await self.db.execute(
+            select(func.count(ArticleHistory.id)).where(
+                ArticleHistory.article_id == article.id
+            )
+        )
+        version_count = r.scalar() or 0
+
+        # Eğer 10 versiyondan fazlaysa, en eski olanı sil
+        if version_count >= 10:
+            oldest = await self.db.execute(
+                select(ArticleHistory)
+                .where(ArticleHistory.article_id == article.id)
+                .order_by(ArticleHistory.created_at.asc())
+                .limit(1)
+            )
+            oldest_history = oldest.scalar_one_or_none()
+            if oldest_history:
+                await self.db.delete(oldest_history)
+                await self.db.flush()
+                version_count -= 1
+
+        # Yeni versiyonu kaydet
+        history = ArticleHistory(
+            id=str(uuid.uuid4()),
+            article_id=article.id,
+            title=article.title,
+            subtitle=article.subtitle,
+            content=article.content,
+            cover_image_url=article.cover_image_url,
+            version=version_count + 1,
+            change_summary=change_summary,
+        )
+        self.db.add(history)
+        await self.db.flush()
+
+    async def update(self, article_id: str, author_id: str, schema: ArticleUpdate, change_summary: Optional[str] = None) -> Article:
         article = await self._get_with_relations(article_id)
         if not article:
             raise NotFoundException("Makale", article_id)
         if article.author_id != author_id:
             raise ForbiddenException("Bu makaleyi duzenleme yetkiniz yok.")
+        if article.is_deleted:
+            raise ForbiddenException("Silinen makale düzenlenemez.")
+
+        # Güncellenmeden önce geçmişe kaydet
+        has_changes = any([
+            schema.title is not None,
+            schema.subtitle is not None,
+            schema.content is not None,
+            schema.cover_image_url is not None,
+        ])
+        if has_changes:
+            await self._save_edit_history(article, change_summary)
 
         if schema.title is not None:
             article.title = schema.title
@@ -113,7 +160,7 @@ class ArticleService:
             article.subtitle = schema.subtitle
         if schema.content is not None:
             article.content = schema.content
-            article.reading_time_minutes = _calculate_reading_time(schema.content)
+            article.reading_time_minutes = calculate_reading_time(schema.content)
         if schema.cover_image_url is not None:
             article.cover_image_url = schema.cover_image_url
 
@@ -151,13 +198,87 @@ class ArticleService:
     # ── US-008: Sil ──────────────────────────────────────────────────────────
 
     async def delete(self, article_id: str, author_id: str) -> None:
+        """Soft delete - makale işaretlenir ama kalıcı olarak silinmez"""
         article = await self._get_by_id(article_id)
         if not article:
             raise NotFoundException("Makale", article_id)
         if article.author_id != author_id:
             raise ForbiddenException("Bu makaleyi silme yetkiniz yok.")
+        
+        # Soft delete
+        article.is_deleted = True
+        article.deleted_at = datetime.now(timezone.utc)
+        await self.db.flush()
+
+    async def permanently_delete(self, article_id: str, author_id: str) -> None:
+        """Kalıcı silme - makale ve tüm geçmişi tamamen silinir"""
+        article = await self._get_by_id(article_id)
+        if not article:
+            raise NotFoundException("Makale", article_id)
+        if article.author_id != author_id:
+            raise ForbiddenException("Bu makaleyi silme yetkiniz yok.")
+        
+        # Hard delete - cascade ilişkiler otomatik silinir
         await self.db.delete(article)
         await self.db.flush()
+
+    async def restore_deleted(self, article_id: str, author_id: str) -> Article:
+        """Soft-deleted makaleyi geri yükle"""
+        article = await self._get_with_relations(article_id)
+        if not article:
+            raise NotFoundException("Makale", article_id)
+        if article.author_id != author_id:
+            raise ForbiddenException("Bu makaleyi geri yüklemek için yetkiniz yok.")
+        if not article.is_deleted:
+            raise ForbiddenException("Bu makale silinmemiş.")
+        
+        article.is_deleted = False
+        article.deleted_at = None
+        await self.db.flush()
+        return await self._get_with_relations(article_id)
+
+    async def get_edit_history(self, article_id: str, limit: int = 10) -> List[ArticleHistory]:
+        """Makale için düzenleme geçmişini döndürür"""
+        r = await self.db.execute(
+            select(ArticleHistory)
+            .where(ArticleHistory.article_id == article_id)
+            .order_by(desc(ArticleHistory.version))
+            .limit(limit)
+        )
+        return list(r.scalars().all())
+
+    async def restore_version(self, article_id: str, author_id: str, version: int) -> Article:
+        """Makaleyi belirli bir versiyona geri yükle"""
+        article = await self._get_by_id(article_id)
+        if not article:
+            raise NotFoundException("Makale", article_id)
+        if article.author_id != author_id:
+            raise ForbiddenException("Bu makaleyi geri yüklemek için yetkiniz yok.")
+        
+        # Geçmiş versiyonu bul
+        r = await self.db.execute(
+            select(ArticleHistory)
+            .where(
+                ArticleHistory.article_id == article_id,
+                ArticleHistory.version == version,
+            )
+        )
+        history = r.scalar_one_or_none()
+        if not history:
+            raise NotFoundException(f"Versiyon {version}", article_id)
+        
+        # Mevcut durumu kaydet
+        await self._save_edit_history(article, f"Versiyon {version}e geri yüklendi")
+        
+        # Eski versiyondan geri yükle
+        article.title = history.title
+        article.subtitle = history.subtitle
+        article.content = history.content
+        article.cover_image_url = history.cover_image_url
+        article.reading_time_minutes = calculate_reading_time(history.content)
+        await self.db.flush()
+        
+        return await self._get_with_relations(article_id)
 
     # ── Okuma ────────────────────────────────────────────────────────────────
 
@@ -219,44 +340,109 @@ class ArticleService:
     # ── US-010: Kişiselleştirilmiş Feed ──────────────────────────────────────
 
     async def get_personalized_feed(
-        self, user_id: str, skip: int = 0, limit: int = 20
+        self, user_id: str, skip: int = 0, limit: int = 20, days_back: int = 30
     ) -> list[Article]:
         """
-        Takip edilen yazarların ve etiketlerin son yazılarını getirir.
-        Beğeni/okuma sayısına göre sıralar.
+        US-010: Takip edilen yazarların ve etiketlerin son yazılarını getirir.
+        
+        Öncelik sırası:
+        1. Takip edilen yazarların yazıları (en yüksek öncelik)
+        2. Takip edilen etiketlerdeki yazılar
+        3. Engagement skoru (beğeni + okuma)
+        4. Yayınlama tarihi (en yeni)
+        
+        Args:
+            user_id: Kullanıcı ID'si
+            skip: Kaç yazı atlanacak (sayfalama)
+            limit: Kaç yazı döndürülecek
+            days_back: Kaç günün içindeki yazıları göster
+        
+        Returns:
+            Sıralanmış makale listesi (infinite scroll uyumlu)
         """
         from sqlalchemy import or_, desc, case
+        from datetime import timedelta
 
         # Takip edilen yazar ID'leri
         follow_sub = select(Follow.following_id).where(Follow.follower_id == user_id)
+        
         # Takip edilen etiket ID'leri
         tag_follow_sub = select(TagFollow.tag_id).where(TagFollow.user_id == user_id)
+        
         # Takip edilen etiketlere sahip makale ID'leri
         article_tag_sub = select(ArticleTag.article_id).where(
             ArticleTag.tag_id.in_(tag_follow_sub)
         )
 
-        score_expr = (
-            Article.clap_count * 2 +
-            Article.view_count * 0.5
-        ).label("score")
+        # Engagement skoru (beğeni ağırı %60, okuma %40)
+        engagement_score = (
+            Article.clap_count * 0.6 +
+            Article.view_count * 0.4
+        ).label("engagement_score")
 
+        # Yayınlama tarihi önceliği
+        time_window = datetime.now(timezone.utc) - timedelta(days=days_back)
+
+        # Ana sorgu
         q = (
-            select(Article, score_expr)
+            select(Article, engagement_score)
             .where(Article.status == ArticleStatus.PUBLISHED)
+            .where(Article.is_deleted == False)  # Silinmiş yazıları hariç tut
+            .where(Article.moderation_status == "approved")  # Onaylanmış yazılar
+            .where(Article.published_at >= time_window)  # Son 30 günün yazıları
             .where(
                 or_(
-                    Article.author_id.in_(follow_sub),
-                    Article.id.in_(article_tag_sub),
+                    Article.author_id.in_(follow_sub),  # Takip edilen yazarlar
+                    Article.id.in_(article_tag_sub),     # Takip edilen etiketler
                 )
             )
             .order_by(
-                # Takip edilen yazarların yazıları öncelikli
+                # 1. Takip edilen yazarlar (%70 öncelik)
                 case(
                     (Article.author_id.in_(follow_sub), 1),
                     else_=0,
                 ).desc(),
-                desc(score_expr),
+                # 2. Engagement skoru (beğeni + okuma)
+                desc(engagement_score),
+                # 3. Yayınlama tarihi (en yeni)
+                Article.published_at.desc(),
+            )
+            .offset(skip)
+            .limit(limit)
+            .options(
+                selectinload(Article.author),
+                selectinload(Article.tags),
+            )
+        )
+
+        r = await self.db.execute(q)
+        rows = r.all()
+        return [row[0] for row in rows]
+
+    async def get_personalized_feed_no_follows(
+        self, user_id: str, skip: int = 0, limit: int = 20, days_back: int = 30
+    ) -> list[Article]:
+        """
+        US-010 Fallback: Kullanıcı hiçkimseyi takip etmiyorsa, 
+        popüler ve son yazıları göster.
+        """
+        from datetime import timedelta
+
+        time_window = datetime.now(timezone.utc) - timedelta(days=days_back)
+        
+        engagement_score = (
+            Article.clap_count * 0.6 +
+            Article.view_count * 0.4
+        ).label("engagement_score")
+
+        q = (
+            select(Article, engagement_score)
+            .where(Article.status == ArticleStatus.PUBLISHED)
+            .where(Article.is_deleted == False)
+            .where(Article.moderation_status == "approved")
+            .where(Article.published_at >= time_window)
+            .order_by(
+                desc(engagement_score),
                 Article.published_at.desc(),
             )
             .offset(skip)

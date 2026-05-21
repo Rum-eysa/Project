@@ -8,6 +8,7 @@ from app.models.comment import Comment
 from app.models.article import Article
 from app.schemas.comment import CommentCreate
 from app.core.exceptions import NotFoundException, ForbiddenException
+from app.services.notification_service import NotificationService
 
 
 class CommentService:
@@ -28,6 +29,17 @@ class CommentService:
         )
         self.db.add(comment)
         await self.db.flush()
+
+        if article.author_id != author_id:
+            await NotificationService(self.db).create(
+                user_id=article.author_id,
+                notif_type="comment",
+                title="Yeni yorum",
+                message="Makalenize yeni bir yorum yazıldı.",
+                related_user_id=author_id,
+                related_article_id=article_id,
+            )
+
         return comment
 
     async def get_by_id(self, comment_id: str) -> Optional[Comment]:
